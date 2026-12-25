@@ -1,0 +1,215 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-primary: #050507;
+  --bg-elevated: #0b0b0f;
+  --bg-surface: #121218;
+  --text-primary: #fafafa;
+  --text-secondary: #8e8e98;
+  --accent: #d6c3a5;
+  --hairline: rgba(255, 255, 255, 0.11);
+  --font-inter: "Inter";
+  --font-serif: "Cormorant Garamond";
+  --font-devanagari: "Noto Sans Devanagari";
+  color-scheme: dark;
+}
+
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-inter), var(--font-devanagari), system-ui, -apple-system, sans-serif;
+}
+
+.font-editorial {
+  font-family: var(--font-serif), Georgia, serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Atelier Ghost-Pill & Hairline Containers */
+.atelier-panel {
+  background-color: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.ghost-pill {
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: transparent;
+  color: #fafafa;
+  border-radius: 9999px;
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.ghost-pill:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.65);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* Global accessible focus ring */
+:where(a:any-link, button, input, select, textarea, [tabindex="0"]):focus-visible {
+  outline: 1.5px solid #d6c3a5;
+  outline-offset: 2px;
+}
+
+/* Visually hidden utility (visible when focused — e.g., Skip Link) */
+.visually-hidden:not(:focus):not(:active):not(:focus-within) {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+/* Viewport-Aware Popover Dropdowns (modern-web-guidance: viewport-aware-dropdowns) */
+[popover].atelier-dropdown,
+[popover].atelier-dropdown-end,
+[popover].atelier-dropdown-up-end {
+  max-block-size: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+
+@supports (position-area: block-end) {
+  [popover].atelier-dropdown {
+    inset: auto;
+    margin: 0;
+    margin-top: 0.5rem;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+
+  [popover].atelier-dropdown-end {
+    inset: auto;
+    margin: 0;
+    margin-top: 0.5rem;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+
+  [popover].atelier-dropdown-up-end {
+    inset: auto;
+    margin: 0;
+    margin-bottom: 0.75rem;
+    position-area: block-start span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+
+/* Native <dialog> scroll containment & backdrop rules (modern-web-guidance) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background-color: rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(8px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Minimal Scrollbar */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: #070708; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 3px; }
+
+/* Responsive accessible table wrapper */
+.table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+}
+
+/* Branded Customizable <select> for HUD Character Switcher (modern-web-guidance) */
+@supports (appearance: base-select) {
+  .hud-avatar-select,
+  .hud-avatar-select::picker(select) {
+    appearance: base-select;
+  }
+
+  .hud-avatar-select {
+    background: transparent;
+    color: #fafafa;
+    padding: 0.15rem 0.4rem;
+    font-weight: 400;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    cursor: pointer;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .hud-avatar-select::picker(select) {
+    background: #101014;
+    color: #fafafa;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 0.75rem;
+    padding: 0.35rem;
+    margin-top: 0.4rem;
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.75);
+  }
+
+  .hud-avatar-select::picker-icon {
+    color: #d6c3a5;
+    font-size: 0.65rem;
+  }
+
+  .hud-avatar-select option {
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.45rem;
+    color: #fafafa;
+    cursor: pointer;
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .hud-avatar-select option:hover,
+  .hud-avatar-select option:checked {
+    background: rgba(214, 195, 165, 0.18);
+    color: #ffffff;
+  }
+
+  .hud-avatar-select option::checkmark {
+    color: #d6c3a5;
+  }
+}
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .animate-ping,
+  .animate-pulse,
+  .animate-spin {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* Clean A4/Thermal GST Invoice Print Layout */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  body > *:not(dialog[open]),
+  header,
+  nav,
+  main {
+    display: none !important;
+  }
+  dialog#invoice-dialog[open] {
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    border: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

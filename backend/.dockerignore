@@ -1,0 +1,15 @@
+.venv/
+venv/
+tts_models/
+*.onnx
+*.bin
+__pycache__/
+*.pyc
+*.pyo
+*.db
+*.sqlite
+data/
+.env
+.env.*
+.DS_Store
+.pytest_cache/

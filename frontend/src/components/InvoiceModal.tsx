@@ -1,0 +1,179 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import { Check, Copy, Printer, X } from "lucide-react";
+import type { GstInvoice } from "@/lib/types";
+import { formatINR } from "@/lib/api";
+
+interface InvoiceModalProps {
+  invoice: GstInvoice | null;
+  onClose: () => void;
+}
+
+export function InvoiceModal({ invoice, onClose }: InvoiceModalProps) {
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    const dlg = dialogRef.current;
+    if (!dlg) return;
+    if (invoice && !dlg.open) {
+      dlg.showModal();
+    } else if (!invoice && dlg.open) {
+      dlg.close();
+    }
+  }, [invoice]);
+
+  useEffect(() => {
+    const dlg = dialogRef.current;
+    if (!dlg) return;
+    const handleClose = () => {
+      dlg.returnValue = "";
+      onClose();
+    };
+    dlg.addEventListener("close", handleClose);
+
+    if (!("closedBy" in HTMLDialogElement.prototype)) {
+      let pressedOutside = false;
+      const outside = (e: PointerEvent) => {
+        const r = dlg.getBoundingClientRect();
+        return (
+          e.clientX < r.left ||
+          e.clientX > r.right ||
+          e.clientY < r.top ||
+          e.clientY > r.bottom
+        );
+      };
+      const onDown = (e: PointerEvent) => {
+        pressedOutside = outside(e);
+      };
+      const onUp = (e: PointerEvent) => {
+        if (pressedOutside && outside(e)) dlg.close();
+      };
+      dlg.addEventListener("pointerdown", onDown);
+      dlg.addEventListener("pointerup", onUp);
+      return () => {
+        dlg.removeEventListener("close", handleClose);
+        dlg.removeEventListener("pointerdown", onDown);
+        dlg.removeEventListener("pointerup", onUp);
+      };
+    }
+
+    return () => dlg.removeEventListener("close", handleClose);
+  }, [onClose]);
+
+  const copyWhatsAppBill = async () => {
+    if (!invoice) return;
+    const text =
+      `*${invoice.shop_name}* — GST Bill #${invoice.invoice_number}\n` +
+      `Customer: ${invoice.customer_name}\n` +
+      `Items: ${invoice.item_description} (HSN ${invoice.hsn_code})\n` +
+      `Taxable: ${formatINR(invoice.taxable_value)} | CGST+SGST (${invoice.gst_rate}%): ${formatINR(invoice.cgst + invoice.sgst)}\n` +
+      `*Total: ${formatINR(invoice.total_amount)}* | Due: ${formatINR(invoice.due_amount)}\n` +
+      `Pay via UPI: ${invoice.upi_uri}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard fallback ignored
+    }
+  };
+
+  return (
+    <dialog
+      id="invoice-dialog"
+      ref={dialogRef}
+      {...({ closedby: "any" } as Record<string, string>)}
+      aria-labelledby="invoice-title"
+      className="w-full max-w-lg rounded-2xl border border-white/15 bg-[#0e0e12] p-0 text-zinc-100 shadow-2xl"
+    >
+      {invoice && (
+        <div id="invoice-printable" className="p-6">
+          <div className="flex items-start justify-between border-b border-white/10 pb-4">
+            <div>
+              <h1 id="invoice-title" className="text-base font-light tracking-wide text-white">
+                {invoice.shop_name}
+              </h1>
+              <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-500">
+                #{invoice.invoice_number} • {invoice.shop_gstin}
+              </p>
+            </div>
+            <form method="dialog" className="no-print">
+              <button
+                type="submit"
+                autoFocus
+                aria-label="Close invoice dialog"
+                className="rounded-full border border-white/15 p-1.5 text-zinc-400 hover:border-white hover:text-white"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </form>
+          </div>
+
+          <div className="mt-4 space-y-3 text-sm font-light">
+            <div className="flex justify-between">
+              <span className="text-zinc-500">Billed To</span>
+              <span className="text-white">{invoice.customer_name}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-zinc-500">Items (HSN {invoice.hsn_code})</span>
+              <span className="text-zinc-300">{invoice.item_description}</span>
+            </div>
+            <div className="space-y-1.5 border-t border-white/10 pt-3 font-mono text-xs tabular-nums">
+              <div className="flex justify-between text-zinc-400">
+                <span>Taxable Value</span>
+                <span>{formatINR(invoice.taxable_value)}</span>
+              </div>
+              <div className="flex justify-between text-zinc-400">
+                <span>CGST ({invoice.gst_rate / 2}%)</span>
+                <span>₹{invoice.cgst.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between text-zinc-400">
+                <span>SGST ({invoice.gst_rate / 2}%)</span>
+                <span>₹{invoice.sgst.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between border-t border-white/10 pt-2 text-base font-light text-white">
+                <span>Total</span>
+                <span>{formatINR(invoice.total_amount)}</span>
+              </div>
+              <div className="flex justify-between text-zinc-300">
+                <span>Paid ({invoice.payment_mode.toUpperCase()})</span>
+                <span>{formatINR(invoice.paid_amount)}</span>
+              </div>
+              {invoice.due_amount > 0 && (
+                <div className="flex justify-between text-[#d6c3a5]">
+                  <span>Balance Due</span>
+                  <span>{formatINR(invoice.due_amount)}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="break-all rounded-xl border border-white/10 bg-white/[0.03] p-3 font-mono text-[11px] text-zinc-400">
+              UPI: {invoice.shop_upi}
+            </div>
+          </div>
+
+          <div className="no-print mt-5 flex flex-wrap items-center gap-2 border-t border-white/10 pt-4">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white px-4 py-2 text-[11px] font-medium uppercase tracking-[0.18em] text-black hover:bg-[#d6c3a5]"
+            >
+              <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+              Print / PDF
+            </button>
+            <button
+              type="button"
+              onClick={copyWhatsAppBill}
+              className="ghost-pill inline-flex flex-1 items-center justify-center gap-1.5 px-4 py-2 text-[11px] uppercase tracking-[0.18em]"
+            >
+              {copied ? <Check className="h-3.5 w-3.5 text-[#d6c3a5]" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+              {copied ? "Copied" : "Copy"}
+            </button>
+          </div>
+        </div>
+      )}
+    </dialog>
+  );
+}
