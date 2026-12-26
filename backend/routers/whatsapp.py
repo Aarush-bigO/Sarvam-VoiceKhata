@@ -39,27 +39,44 @@ def whatsapp_status():
     }
 
 
+KIRANA_KEYTERMS = [
+    "udhaar", "vasooli", "GSTR-3B", "UPI", "OTP", "MPIN", "digital arrest",
+    "atta", "chawal", "tel", "cheeni", "ghee", "daal", "sabun", "khata",
+    "Sharma", "Ramesh", "Verma", "Gupta", "rupaye", "baki", "jama",
+]
+
+
 async def _transcribe_with_sarvam_or_groq(
     audio_bytes: bytes, filename: str, language: str = "hi-IN"
-) -> tuple[Optional[str], str]:
-    """Try Sarvam STT first (if SARVAM_API_KEY set), then Groq Whisper (if GROQ_API_KEY set)."""
+) -> tuple[Optional[str], str, Optional[float], Optional[str]]:
+    """Try Sarvam STT first with domain keyterm prompting (preserves language_probability per LiveKit #5829)."""
+    safe_lang = language.strip() if language and language.strip() not in ("None", "null") else "hi-IN"
     sarvam_key = os.getenv("SARVAM_API_KEY", "").strip()
     if sarvam_key:
         stt_url = os.getenv("SARVAM_STT_URL", "https://api.sarvam.ai/speech-to-text").strip()
-        try:
-            async with httpx.AsyncClient(timeout=20.0) as client:
-                r = await client.post(
-                    stt_url,
-                    headers={"api-subscription-key": sarvam_key},
-                    data={"language_code": language, "model": os.getenv("SARVAM_STT_MODEL", "saaras:v2")},
-                    files={"file": (filename, audio_bytes, "audio/ogg")},
-                )
-                if r.status_code == 200:
-                    transcript = (r.json().get("transcript") or "").strip()
-                    if transcript:
-                        return transcript, "sarvam-stt"
-        except Exception:
-            pass
+        if stt_url.lower().startswith("https://"):
+            try:
+                async with httpx.AsyncClient(timeout=20.0) as client:
+                    r = await client.post(
+                        stt_url,
+                        headers={"api-subscription-key": sarvam_key},
+                        data={
+                            "language_code": safe_lang,
+                            "model": os.getenv("SARVAM_STT_MODEL", "saaras:v4"),
+                            "with_diarization": "false",
+                            "keyterms": ",".join(KIRANA_KEYTERMS),
+                        },
+                        files={"file": (filename, audio_bytes, "audio/ogg")},
+                    )
+                    if r.status_code == 200:
+                        data = r.json()
+                        transcript = (data.get("transcript") or "").strip()
+                        prob = data.get("language_probability")
+                        det_lang = data.get("language_code")
+                        if transcript and transcript.lower() not in ("(no speech detected)", "[silence]"):
+                            return transcript, "sarvam-stt-keyterms", prob, det_lang
+            except Exception:
+                pass
 
     groq_key = os.getenv("GROQ_API_KEY", "").strip()
     if groq_key:
@@ -68,17 +85,17 @@ async def _transcribe_with_sarvam_or_groq(
                 r = await client.post(
                     "https://api.groq.com/openai/v1/audio/transcriptions",
                     headers={"Authorization": f"Bearer {groq_key}"},
-                    data={"model": "whisper-large-v3-turbo", "language": "hi" if language.startswith("hi") else "en"},
+                    data={"model": "whisper-large-v3-turbo", "language": "hi" if safe_lang.startswith("hi") else "en"},
                     files={"file": (filename, audio_bytes, "audio/ogg")},
                 )
                 if r.status_code == 200:
                     transcript = (r.json().get("text") or "").strip()
                     if transcript:
-                        return transcript, "groq-whisper"
+                        return transcript, "groq-whisper", None, safe_lang
         except Exception:
             pass
 
-    return None, "unconfigured"
+    return None, "unconfigured", None, None
 
 
 @router.post("/transcribe")
@@ -90,7 +107,7 @@ async def transcribe_voice_note(
     raw = await file.read()
     if not raw:
         raise HTTPException(status_code=400, detail="Empty audio upload")
-    transcript, provider = await _transcribe_with_sarvam_or_groq(
+    transcript, provider, lang_prob, detected_lang = await _transcribe_with_sarvam_or_groq(
         raw, file.filename or "voice.ogg", language=language
     )
     if not transcript:
@@ -98,12 +115,20 @@ async def transcribe_voice_note(
             status_code=503,
             detail="No STT key configured. Set SARVAM_API_KEY or GROQ_API_KEY in .env for live WhatsApp voice transcription.",
         )
-    return {"transcript": transcript, "provider": provider, "language": language}
+    return {
+        "transcript": transcript,
+        "provider": provider,
+        "language": detected_lang or language,
+        "language_probability": lang_prob,
+    }
 
 
 @router.post("/voice-note")
 async def process_whatsapp_voice_note(req: WhatsAppVoiceNoteReq):
     text = req.transcript.strip()
+    # Fix cookbook #317: reject silence/junk tokens before wasting LLM/TTS credits
+    if len(text) < 2 or text.lower() in ("(no speech detected)", "[silence]", "[inaudible]"):
+        raise HTTPException(status_code=422, detail="Empty or inaudible voice note transcript")
     parsed = fallback_parse(text)
     reply_text = await generate_voice_response(parsed, req.language)
 

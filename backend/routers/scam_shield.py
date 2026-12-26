@@ -30,6 +30,7 @@ SCENARIOS: dict[str, dict[str, Any]] = {
         "title": "UPI Collect / Refund Trap",
         "subtitle": "Fake buyer sending a collect request disguised as payment.",
         "difficulty": "High",
+        "trap_amount_inr": 4500,
         "caller_label": "Fake Buyer (Ramesh)",
         "opening": (
             "Namaste ji, maine aapki dukaan se 4,500 ka saman book kiya tha. "
@@ -53,6 +54,7 @@ SCENARIOS: dict[str, dict[str, Any]] = {
         "title": "Digital Arrest Threat",
         "subtitle": "Impersonator posing as cyber police / customs officer.",
         "difficulty": "Critical",
+        "trap_amount_inr": 50000,
         "caller_label": "Fake Cyber Officer",
         "opening": (
             "Hello, main Mumbai Cyber Branch se bol raha hoon. Aapke Aadhaar se ek illegal parcel "
@@ -76,6 +78,7 @@ SCENARIOS: dict[str, dict[str, Any]] = {
         "title": "Bank / SIM KYC Block",
         "subtitle": "Fake bank executive claiming account suspension tonight.",
         "difficulty": "Medium",
+        "trap_amount_inr": 25000,
         "caller_label": "Fake Bank Executive",
         "opening": (
             "Good afternoon sir, main aapke bank ke KYC desk se baat kar rahi hoon. "
@@ -158,7 +161,10 @@ def _score_safe_response(text: str) -> tuple[int, list[str]]:
 
 
 async def _optional_llm_scammer_reply(
-    scenario: dict[str, Any], history: list[dict[str, str]], turn_idx: int
+    scenario: dict[str, Any],
+    history: list[dict[str, str]],
+    turn_idx: int,
+    session_id: Optional[str] = None,
 ) -> Optional[str]:
     sys_prompt = (
         f"You are roleplaying a realistic Indian phone scammer for a SAFETY TRAINING simulator. "
@@ -169,7 +175,9 @@ async def _optional_llm_scammer_reply(
     for h in history[-6:]:
         role = "user" if h["speaker"] == "user" else "assistant"
         messages.append({"role": role, "content": h["text"]})
-    return await sarvam_chat_completion(messages, temperature=0.65, max_tokens=110, timeout_s=8.0)
+    return await sarvam_chat_completion(
+        messages, session_id=session_id, temperature=0.65, max_tokens=110, timeout_s=8.0
+    )
 
 
 @router.get("/scenarios")
@@ -268,6 +276,9 @@ async def handle_turn(req: TurnReq):
             "safe_exit_tip": scenario["safe_exit_tip"],
             "positives": session["positives"],
             "delivery": delivery,
+            "protected_inr": 0,
+            "at_risk_inr": scenario["trap_amount_inr"],
+            "memory_turns": len(session["history"]),
         }
 
     bonus, hits = _score_safe_response(user_text)
@@ -299,9 +310,14 @@ async def handle_turn(req: TurnReq):
             "safe_exit_tip": scenario["safe_exit_tip"],
             "positives": session["positives"],
             "delivery": delivery,
+            "protected_inr": scenario["trap_amount_inr"],
+            "at_risk_inr": 0,
+            "memory_turns": len(session["history"]),
         }
 
-    reply = await _optional_llm_scammer_reply(scenario, session["history"], turn_idx)
+    reply = await _optional_llm_scammer_reply(
+        scenario, session["history"], turn_idx, session_id=session["id"]
+    )
     if not reply:
         reply = scenario["script_turns"][turn_idx]
     session["history"].append({"speaker": "caller", "persona_id": "Scammer", "text": reply})

@@ -142,7 +142,9 @@ def _compute_scorecard(user_turns: list[str], total_duration_s: float = 0.0) -> 
     }
 
 
-async def _optional_llm_rebuttal(mode: dict[str, Any], history: list[dict[str, str]]) -> Optional[str]:
+async def _optional_llm_rebuttal(
+    mode: dict[str, Any], history: list[dict[str, str]], session_id: Optional[str] = None
+) -> Optional[str]:
     sys_prompt = (
         f"You are {mode['opponent']} in a Hinglish sparring simulator ({mode['title']}). "
         f"Give one sharp, respectful counter-question in 1-2 short sentences."
@@ -151,7 +153,9 @@ async def _optional_llm_rebuttal(mode: dict[str, Any], history: list[dict[str, s
         {"role": "user" if h["speaker"] == "user" else "assistant", "content": h["text"]}
         for h in history[-6:]
     ]
-    return await sarvam_chat_completion(messages, temperature=0.7, max_tokens=110, timeout_s=8.0)
+    return await sarvam_chat_completion(
+        messages, session_id=session_id, temperature=0.7, max_tokens=110, timeout_s=8.0
+    )
 
 
 @router.get("/modes")
@@ -225,7 +229,7 @@ async def arena_turn(req: ArenaTurnReq):
             "scorecard": scorecard,
         }
 
-    reply = await _optional_llm_rebuttal(mode, session["history"])
+    reply = await _optional_llm_rebuttal(mode, session["history"], session_id=session["id"])
     if not reply:
         reply = mode["rebuttals"][idx]
     session["history"].append({"speaker": "opponent", "text": reply})

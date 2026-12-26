@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Download,
   FileUp,
+  FlaskConical,
   HeartHandshake,
   MessageCircle,
   Mic,
@@ -22,7 +23,7 @@ import {
 const API_BASE =
   (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/+$/, "");
 
-type SuiteMode = "scam" | "drama" | "debate" | "whatsapp" | "roz" | "sync";
+type SuiteMode = "eval" | "scam" | "drama" | "debate" | "whatsapp" | "roz" | "sync";
 
 interface ChatMsg {
   speaker: "caller" | "user" | "coach" | "opponent";
@@ -56,6 +57,31 @@ interface DeliveryMetrics {
   composure_score: number;
   tone_label: string;
 }
+
+interface EvalCaseItem {
+  id: string;
+  category: string;
+  lang: string;
+  persona: string;
+  text: string;
+  entities: string[];
+}
+
+interface EvalResult {
+  case_id: string;
+  category: string;
+  lang: string;
+  sample_rate: number;
+  prepared_text: string;
+  entity_score_pct: number;
+  entities_missing: string[];
+  ttfb_ms: number;
+  synthesized: boolean;
+  engine_label: string;
+  audio_base64?: string | null;
+}
+
+type ErrorTag = "clean_pass" | "mispronunciation" | "missing_word" | "extra_content" | "robotic_prosody";
 
 export interface SarvamSuitePanelProps {
   onSpeakToAvatar?: (
@@ -93,10 +119,63 @@ const INDIC_LANGUAGES = [
 export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
   const [mode, setMode] = useState<SuiteMode>("scam");
   const [langCode, setLangCode] = useState("hi-IN");
+  const [sampleRate, setSampleRate] = useState<8000 | 24000>(24000);
   const [ttsLabel, setTtsLabel] = useState("Sarvam's latest TTS model");
+  const [avgTtfbMs, setAvgTtfbMs] = useState<number>(0);
+  const [cacheHits, setCacheHits] = useState<number>(0);
+  const [estCostInr, setEstCostInr] = useState<number>(0);
+  const [fraudShieldedInr, setFraudShieldedInr] = useState<number>(0);
+  const [creditsExhausted, setCreditsExhausted] = useState<boolean>(false);
   const [speakingText, setSpeakingText] = useState<string | null>(null);
   const [micTarget, setMicTarget] = useState<null | "scam" | "debate" | "whatsapp">(null);
   const recRef = useRef<LocalSpeechRec | null>(null);
+  const activeAudioRef = useRef<{ audio: HTMLAudioElement; url: string } | null>(null);
+
+  // Zero-bleed barge-in audio flush (OpenAI Realtime / ElevenLabs pattern)
+  const stopActiveAudio = () => {
+    const cur = activeAudioRef.current;
+    if (cur) {
+      try {
+        cur.audio.pause();
+        cur.audio.currentTime = 0;
+        URL.revokeObjectURL(cur.url);
+      } catch {
+        // Ignore cleanup errors
+      }
+      activeAudioRef.current = null;
+    }
+    setSpeakingText(null);
+  };
+
+  const playBlobAudio = (blob: Blob) => {
+    stopActiveAudio();
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    activeAudioRef.current = { audio, url };
+    audio.onended = () => {
+      if (activeAudioRef.current?.url === url) {
+        URL.revokeObjectURL(url);
+        activeAudioRef.current = null;
+      }
+    };
+    void audio.play().catch(() => undefined);
+  };
+
+  const refreshTelemetry = () => {
+    fetch(`${API_BASE}/api/health`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.sarvam_tts?.engine_label) setTtsLabel(d.sarvam_tts.engine_label);
+        const m = d?.sarvam_tts?.metrics;
+        if (m) {
+          setAvgTtfbMs(m.avg_ttfb_ms ?? 0);
+          setCacheHits(m.cache_hits ?? 0);
+          setEstCostInr(m.est_api_cost_inr ?? 0);
+          setCreditsExhausted(Boolean(m.credits_exhausted));
+        }
+      })
+      .catch(() => undefined);
+  };
 
   const speakLine = async (
     text: string,
@@ -104,6 +183,7 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
     mood: "happy" | "neutral" | "thinking" | "alert" = "happy",
     gesture: "namaste" | "ok" | "think" | "wave" = "ok"
   ) => {
+    stopActiveAudio();
     setSpeakingText(text);
     // Drive the live 3D Avatar stage (lip-sync + gesture + voice) when connected
     if (onSpeakToAvatar) {
@@ -115,14 +195,17 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
       const res = await fetch(`${API_BASE}/api/tts`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, persona_id: personaId, language_code: langCode }),
+        body: JSON.stringify({
+          text,
+          persona_id: personaId,
+          language_code: langCode,
+          sample_rate: sampleRate,
+        }),
       });
       if (res.ok) {
         const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const audio = new Audio(url);
-        audio.onended = () => URL.revokeObjectURL(url);
-        await audio.play();
+        playBlobAudio(blob);
+        refreshTelemetry();
       }
     } catch {
       // Silent fallback if backend TTS is offline
@@ -135,6 +218,7 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
     target: "scam" | "debate" | "whatsapp",
     onTranscript: (text: string) => void
   ) => {
+    stopActiveAudio();
     if (micTarget === target && recRef.current) {
       recRef.current.stop();
       setMicTarget(null);
@@ -162,12 +246,7 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
   };
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/scam-shield/scenarios`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d?.tts?.engine_label) setTtsLabel(d.tts.engine_label);
-      })
-      .catch(() => undefined);
+    refreshTelemetry();
     return () => {
       try {
         recRef.current?.stop();
@@ -234,6 +313,10 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
       if (d.red_flags) setScamRedFlags(d.red_flags);
       if (d.safe_exit_tip) setScamTip(d.safe_exit_tip);
       if (d.delivery) setScamDelivery(d.delivery);
+      if (typeof d.protected_inr === "number" && d.protected_inr > 0) {
+        setFraudShieldedInr((prev) => prev + d.protected_inr);
+      }
+      refreshTelemetry();
       void speakLine(
         d.reply,
         isCoach ? "Riya" : "Kabir",
@@ -313,10 +396,7 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
         const bin = atob(d.audio_base64);
         const bytes = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        const url = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
-        const audio = new Audio(url);
-        audio.onended = () => URL.revokeObjectURL(url);
-        await audio.play();
+        playBlobAudio(new Blob([bytes], { type: "audio/wav" }));
         setDramaMeta(`Line ${idx + 1} regenerated · ${d.engine_label}`);
       } else {
         setDramaMeta(d.engine_label || "Previewing via avatar voice");
@@ -510,22 +590,93 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
         const bin = atob(d.audio_base64);
         const bytes = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        const url = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
-        const audio = new Audio(url);
-        audio.onended = () => URL.revokeObjectURL(url);
-        void audio.play().catch(() => undefined);
+        playBlobAudio(new Blob([bytes], { type: "audio/wav" }));
       }
     } finally {
       setSyncBusy(false);
     }
   };
 
+  // ── Module 7: Beta Eval Lab (Speech Research Harness) ──────────────
+  const [evalCases, setEvalCases] = useState<EvalCaseItem[]>([]);
+  const [evalResults, setEvalResults] = useState<Record<string, EvalResult>>({});
+  const [evalTags, setEvalTags] = useState<Record<string, ErrorTag>>({});
+  const [evalNotes, setEvalNotes] = useState<Record<string, string>>({});
+  const [evalDictId, setEvalDictId] = useState("");
+  const [evalUseNorm, setEvalUseNorm] = useState(true);
+  const [evalRunningId, setEvalRunningId] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch(`${API_BASE}/api/beta-eval/cases`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (Array.isArray(d?.cases)) setEvalCases(d.cases);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const runEvalCase = async (item: EvalCaseItem) => {
+    setEvalRunningId(item.id);
+    try {
+      const r = await fetch(`${API_BASE}/api/beta-eval/run-case`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          case_id: item.id,
+          sample_rate: sampleRate,
+          use_normalizer: evalUseNorm,
+          dict_id: evalDictId.trim() || undefined,
+        }),
+      });
+      const d = (await r.json()) as EvalResult;
+      setEvalResults((prev) => ({ ...prev, [item.id]: d }));
+      if (d.audio_base64) {
+        const bin = atob(d.audio_base64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        playBlobAudio(new Blob([bytes], { type: "audio/wav" }));
+      }
+      refreshTelemetry();
+    } finally {
+      setEvalRunningId(null);
+    }
+  };
+
+  const exportBetaReport = async () => {
+    const ratings = evalCases
+      .filter((c) => evalResults[c.id] || evalTags[c.id])
+      .map((c) => ({
+        case_id: c.id,
+        category: c.category,
+        lang: c.lang,
+        sample_rate: evalResults[c.id]?.sample_rate ?? sampleRate,
+        ttfb_ms: evalResults[c.id]?.ttfb_ms ?? null,
+        tag: evalTags[c.id] ?? "clean_pass",
+        note: evalNotes[c.id] ?? "",
+        entity_score_pct: evalResults[c.id]?.entity_score_pct ?? null,
+      }));
+    const r = await fetch(`${API_BASE}/api/beta-eval/export-report`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tester_handle: "@Aarush-bigO", ratings }),
+    });
+    const d = await r.json();
+    if (d?.markdown) {
+      const blob = new Blob([d.markdown], { type: "text/markdown;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = d.filename || "sarvam-beta-eval-report.md";
+      a.click();
+    }
+  };
+
   const modes: { id: SuiteMode; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: "scam", label: "Scam Shield", icon: ShieldAlert },
+    { id: "eval", label: "Beta Eval Lab", icon: FlaskConical },
+    { id: "roz", label: "Roz Care", icon: HeartHandshake },
     { id: "drama", label: "Radio Drama", icon: Radio },
     { id: "debate", label: "Debate Arena", icon: Swords },
     { id: "whatsapp", label: "WhatsApp Bot", icon: MessageCircle },
-    { id: "roz", label: "Roz Care", icon: HeartHandshake },
     { id: "sync", label: "Agent Sync", icon: AudioWaveform },
   ];
 
@@ -541,7 +692,32 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
             <span className="text-[#d6c3a5]">Sarvam&apos;s latest TTS model</span>.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex overflow-hidden rounded-lg border border-white/15 bg-[#0c0c10] text-[10px]">
+            <button
+              type="button"
+              onClick={() => setSampleRate(8000)}
+              className={`px-2.5 py-1 uppercase tracking-[0.12em] transition ${
+                sampleRate === 8000
+                  ? "bg-[#d6c3a5]/25 text-[#f4ead8]"
+                  : "text-zinc-500 hover:text-white"
+              }`}
+              title="8 kHz telephony line (Sarvam's Josh Talks moat)"
+            >
+              8 kHz Phone
+            </button>
+            <button
+              type="button"
+              onClick={() => setSampleRate(24000)}
+              className={`px-2.5 py-1 uppercase tracking-[0.12em] transition ${
+                sampleRate === 24000
+                  ? "bg-[#d6c3a5]/25 text-[#f4ead8]"
+                  : "text-zinc-500 hover:text-white"
+              }`}
+            >
+              24 kHz Studio
+            </button>
+          </div>
           <select
             value={langCode}
             onChange={(e) => setLangCode(e.target.value)}
@@ -557,6 +733,34 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
           <span className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">
             TTS · {ttsLabel}
           </span>
+        </div>
+      </div>
+
+      {/* Credit-Exhaustion Alert (Fix catalyst #86 — never fail silently) */}
+      {creditsExhausted && (
+        <div className="flex items-center gap-2 rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          Sarvam credits exhausted (HTTP 402) — fallback voice active so calls never go silent.
+        </div>
+      )}
+
+      {/* Live Sarvam-Safe Telemetry & ROI Strip */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2">
+          <div className="text-[9px] uppercase tracking-[0.16em] text-zinc-500">Avg Voice TTFB</div>
+          <div className="mt-0.5 font-mono text-sm text-white">{avgTtfbMs > 0 ? `${avgTtfbMs} ms` : "—"}</div>
+        </div>
+        <div className="rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2">
+          <div className="text-[9px] uppercase tracking-[0.16em] text-zinc-500">LRU Cache Hits</div>
+          <div className="mt-0.5 font-mono text-sm text-[#d6c3a5]">{cacheHits}</div>
+        </div>
+        <div className="rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2">
+          <div className="text-[9px] uppercase tracking-[0.16em] text-zinc-500">Fraud Shielded</div>
+          <div className="mt-0.5 font-mono text-sm text-emerald-300">₹{fraudShieldedInr.toLocaleString("en-IN")}</div>
+        </div>
+        <div className="rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2">
+          <div className="text-[9px] uppercase tracking-[0.16em] text-zinc-500">Est. TTS Cost</div>
+          <div className="mt-0.5 font-mono text-sm text-zinc-200">₹{estCostInr.toFixed(2)}</div>
         </div>
       </div>
 
@@ -582,6 +786,104 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
           );
         })}
       </div>
+
+      {/* BETA EVAL LAB (SPEECH RESEARCH HARNESS) */}
+      {mode === "eval" && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-light text-zinc-400">
+              Test <span className="text-[#d6c3a5]">Sarvam&apos;s latest TTS model</span> at{" "}
+              <strong className="text-white">{sampleRate / 1000} kHz</strong> across 13 Indic/BFSI/tts-general-benchmark stress cases — tag errors &amp; export a structured Markdown report.
+            </p>
+            <button
+              type="button"
+              onClick={exportBetaReport}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#d6c3a5]/50 bg-[#d6c3a5]/15 px-3 py-1.5 text-[11px] text-[#f4ead8] hover:bg-[#d6c3a5]/25"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Export Beta Report
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <label className="inline-flex items-center gap-2 text-zinc-300">
+              <input
+                type="checkbox"
+                checked={evalUseNorm}
+                onChange={(e) => setEvalUseNorm(e.target.checked)}
+                className="accent-[#d6c3a5]"
+              />
+              Sarvam-Safe Normalizer
+            </label>
+            <input
+              value={evalDictId}
+              onChange={(e) => setEvalDictId(e.target.value)}
+              placeholder="Optional dict_id (A/B test pronunciation)"
+              className="flex-1 min-w-[200px] rounded-lg border border-white/15 bg-[#0c0c10] px-3 py-1.5 text-[11px] text-white placeholder:text-zinc-600 focus:border-[#d6c3a5] focus:outline-none"
+            />
+          </div>
+
+          <div className="divide-y divide-white/[0.06] border-y border-white/[0.08]">
+            {evalCases.map((item) => {
+              const res = evalResults[item.id];
+              const tag = evalTags[item.id] ?? "clean_pass";
+              return (
+                <div key={item.id} className="space-y-2 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="text-[10px] uppercase tracking-[0.14em] text-[#d6c3a5]">
+                        {item.category} · {item.lang}
+                      </span>
+                      <p className="mt-0.5 text-xs font-light text-zinc-200">{item.text}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => runEvalCase(item)}
+                      disabled={evalRunningId === item.id}
+                      className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/[0.06] px-3 py-1 text-[11px] text-white hover:bg-white/10 disabled:opacity-50"
+                    >
+                      <Play className="h-3 w-3" aria-hidden="true" />
+                      {evalRunningId === item.id ? "Running..." : "Test"}
+                    </button>
+                  </div>
+
+                  {res && (
+                    <div className="flex flex-wrap items-center gap-3 text-[10px] font-mono text-zinc-400">
+                      <span>TTFB: <strong className="text-white">{res.ttfb_ms} ms</strong></span>
+                      <span>Entity: <strong className="text-emerald-300">{res.entity_score_pct}%</strong></span>
+                      <span>{res.engine_label}</span>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={tag}
+                      onChange={(e) =>
+                        setEvalTags((prev) => ({ ...prev, [item.id]: e.target.value as ErrorTag }))
+                      }
+                      className="rounded border border-white/15 bg-[#0c0c10] px-2 py-0.5 text-[10px] text-zinc-300 focus:border-[#d6c3a5] focus:outline-none"
+                    >
+                      <option value="clean_pass">clean_pass</option>
+                      <option value="mispronunciation">mispronunciation</option>
+                      <option value="missing_word">missing_word</option>
+                      <option value="extra_content">extra_content</option>
+                      <option value="robotic_prosody">robotic_prosody</option>
+                    </select>
+                    <input
+                      value={evalNotes[item.id] ?? ""}
+                      onChange={(e) =>
+                        setEvalNotes((prev) => ({ ...prev, [item.id]: e.target.value }))
+                      }
+                      placeholder="Beta observation note (optional)..."
+                      className="flex-1 min-w-[160px] rounded border border-white/10 bg-transparent px-2 py-0.5 text-[11px] text-zinc-300 placeholder:text-zinc-600 focus:border-white/25 focus:outline-none"
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* MODULE 1: SCAM SHIELD */}
       {mode === "scam" && (

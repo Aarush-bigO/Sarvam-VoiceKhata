@@ -92,6 +92,7 @@ from routers.debate_arena import router as debate_arena_router
 from routers.whatsapp import router as whatsapp_router
 from routers.roz_care import router as roz_care_router
 from routers.agent_handshake import router as agent_handshake_router
+from routers.beta_eval import router as beta_eval_router
 from kokoro_tts import get_kokoro, synthesize_kokoro_studio_wav
 from sarvam_llm import get_llm_status
 from sarvam_tts import get_sarvam_status, synthesize_sarvam_tts
@@ -497,6 +498,7 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Avatar-Voice", "X-TTS-Engine", "X-TTS-Cache", "X-TTS-TTFB-Ms"],
 )
 
 app.include_router(mcp_router)
@@ -506,6 +508,7 @@ app.include_router(debate_arena_router)
 app.include_router(whatsapp_router)
 app.include_router(roz_care_router)
 app.include_router(agent_handshake_router)
+app.include_router(beta_eval_router)
 
 
 # ── Pydantic Models ──────────────────────────────────────────────────
@@ -519,6 +522,7 @@ class TtsRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=4000)
     persona_id: str = Field(default="Riya", max_length=32)
     language_code: Optional[str] = Field(default=None, max_length=12)
+    sample_rate: Literal[8000, 24000] = 24000
     language: Literal["hi-IN", "en-IN", "en-US"] = "hi-IN"
 
 
@@ -1086,7 +1090,8 @@ def _trim_for_speech(text: str, limit: int = 560) -> str:
 
 @app.post("/api/tts")
 async def synthesize_character_tts(req: TtsRequest):
-    """Synthesize per-character 24kHz human Studio speech (Kokoro-82M -> Edge Neural -> local WAV)."""
+    """Synthesize per-character 24kHz human Studio speech (Sarvam Latest -> Edge Neural -> Kokoro-82M)."""
+    t0 = time.perf_counter()
     persona_key = req.persona_id if req.persona_id in PERSONA_TTS_PROFILES else "Riya"
     profile = PERSONA_TTS_PROFILES[persona_key]
     raw_spoken = sanitize_and_normalize_tts(req.text)
@@ -1096,6 +1101,7 @@ async def synthesize_character_tts(req: TtsRequest):
     if cache_key in _TTS_CACHE:
         _TTS_CACHE.move_to_end(cache_key)
         cached_bytes, cached_mime, cached_voice = _TTS_CACHE[cache_key]
+        ttfb_ms = round((time.perf_counter() - t0) * 1000.0, 1)
         return Response(
             content=cached_bytes,
             media_type=cached_mime,
@@ -1107,6 +1113,7 @@ async def synthesize_character_tts(req: TtsRequest):
                     else ("Kokoro-82M-Studio" if cached_voice.startswith("kokoro:") else "Neural-HD")
                 ),
                 "X-TTS-Cache": "HIT",
+                "X-TTS-TTFB-Ms": str(ttfb_ms),
             },
         )
 
@@ -1116,7 +1123,12 @@ async def synthesize_character_tts(req: TtsRequest):
     engine_name = "Edge-Neural-HD"
 
     # Tier 0: Sarvam's latest TTS model (when SARVAM_API_KEY is configured in .env)
-    sarvam_res = await synthesize_sarvam_tts(spoken, persona_key, language_code=req.language_code)
+    sarvam_res = await synthesize_sarvam_tts(
+        spoken,
+        persona_key,
+        language_code=req.language_code,
+        sample_rate=req.sample_rate,
+    )
     if sarvam_res:
         audio_bytes, voice_name = sarvam_res
         media_type = "audio/wav"
@@ -1170,6 +1182,7 @@ async def synthesize_character_tts(req: TtsRequest):
         while len(_TTS_CACHE) > _TTS_CACHE_MAX:
             _TTS_CACHE.popitem(last=False)
 
+    ttfb_ms = round((time.perf_counter() - t0) * 1000.0, 1)
     return Response(
         content=audio_bytes,
         media_type=media_type,
@@ -1177,6 +1190,7 @@ async def synthesize_character_tts(req: TtsRequest):
             "X-Avatar-Voice": voice_name,
             "X-TTS-Engine": engine_name,
             "X-TTS-Cache": "MISS",
+            "X-TTS-TTFB-Ms": str(ttfb_ms),
         },
     )
 
@@ -1220,11 +1234,12 @@ async def process_image(
     image: Optional[UploadFile] = File(default=None),
     sample_mode: Optional[str] = Form(default=None),
 ):
-    """Snap-a-Khata / Supplier Bill OCR (uses Groq Vision when key set, or sample/zero-key fallback)."""
+    """Snap-a-Khata / Supplier Bill OCR (Sarvam Vision primary -> Groq Vision -> zero-key sample)."""
+    sarvam_key = os.getenv("SARVAM_API_KEY", "").strip()
     groq_key = os.getenv("GROQ_API_KEY", "").strip()
 
     # Built-in realistic demo fixtures for zero-key Snap-a-Khata demos
-    if sample_mode == "khata" or (not groq_key and image is None):
+    if sample_mode == "khata" or (not sarvam_key and not groq_key and image is None):
         sample_clauses = [
             _sanitize_parsed(fallback_parse("Sharma ji ko 650 rupay ka atta chawal udhaar diya"), "Sharma ji - 650 atta chawal"),
             _sanitize_parsed(fallback_parse("Ramesh Bhai ne 1200 rupay jama kiya"), "Ramesh Bhai - 1200 jama"),
@@ -1232,7 +1247,7 @@ async def process_image(
         ]
         return {"mode": "zero-key-khata-scan", "actions": sample_clauses, "vendor": "Paper Khata Page"}
 
-    if sample_mode == "bill" or not groq_key:
+    if sample_mode == "bill" or (not sarvam_key and not groq_key) or image is None:
         bill_action = _sanitize_parsed(
             fallback_parse("Gupta Traders se 4800 rupay ka stock tel sabun kharida"),
             "Supplier GST Bill - Gupta Traders ₹4800",
@@ -1244,6 +1259,34 @@ async def process_image(
     img_bytes = await image.read()
     if len(img_bytes) > 6 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="Image too large (max 6 MB)")
+
+    # Primary: Sarvam Vision Document Intelligence (when SARVAM_API_KEY is configured)
+    if sarvam_key:
+        vision_url = os.getenv("SARVAM_VISION_URL", "https://api.sarvam.ai/parse/document").strip()
+        try:
+            async with httpx.AsyncClient(timeout=20.0) as client:
+                v_resp = await client.post(
+                    vision_url,
+                    headers={"api-subscription-key": sarvam_key},
+                    files={"file": (image.filename or "khata.jpg", img_bytes, image.content_type or "image/jpeg")},
+                )
+                if v_resp.status_code == 200:
+                    v_data = v_resp.json()
+                    raw_text = str(v_data.get("text") or v_data.get("markdown") or v_data.get("content") or "").strip()
+                    if raw_text:
+                        clauses = [
+                            _sanitize_parsed(fallback_parse(line), line)
+                            for line in raw_text.splitlines()
+                            if len(line.strip()) > 6
+                        ][:10]
+                        if clauses:
+                            return {"mode": "sarvam-vision", "actions": clauses}
+        except Exception:
+            pass
+
+    if not groq_key:
+        raise HTTPException(status_code=502, detail="Document scan could not extract line items; check API keys.")
+
     b64 = base64.b64encode(img_bytes).decode("ascii")
     mime = image.content_type or "image/jpeg"
 
