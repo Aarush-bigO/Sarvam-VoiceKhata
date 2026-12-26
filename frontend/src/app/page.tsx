@@ -22,6 +22,7 @@ import { UnifiedVoiceBar } from "@/components/UnifiedVoiceBar";
 import type { AvatarReactionCue } from "@/components/Avatar3DStage";
 import { getPersonaById } from "@/lib/avatar/avatarConfig";
 import { BentoTabs, type AppTab } from "@/components/BentoTabs";
+import { AtelierMenu, type SarvamSuiteMode } from "@/components/AtelierMenu";
 import { InvoiceModal } from "@/components/InvoiceModal";
 import { BatchPreviewDialog } from "@/components/BatchPreviewDialog";
 import { StoreSettingsModal } from "@/components/StoreSettingsModal";
@@ -115,20 +116,13 @@ const TABS: { id: AppTab; label: string; icon: React.ComponentType<{ className?:
 ];
 
 export default function VoiceKhataPage() {
-  const menuPopoverId = useId();
-  const menuPopoverRef = useRef<HTMLDivElement>(null);
-  const closeMenuPopover = useCallback(() => {
-    try {
-      (menuPopoverRef.current as (HTMLDivElement & { hidePopover?: () => void }) | null)?.hidePopover?.();
-    } catch {
-      // Ignore if already closed
-    }
-  }, []);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenuPopover = useCallback(() => setMenuOpen(false), []);
   const [activeTab, setActiveTab] = useState<AppTab>("khata");
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [initialSarvamMode, setInitialSarvamMode] = useState<
-    "eval" | "scam" | "drama" | "debate" | "whatsapp" | "roz" | "sync" | undefined
-  >(undefined);
+  const [initialSarvamMode, setInitialSarvamMode] = useState<SarvamSuiteMode | undefined>(
+    undefined
+  );
 
   // Support 1-click judge deep links: ?mode=scam | eval | roz | drama | debate | whatsapp | sync
   useEffect(() => {
@@ -964,189 +958,21 @@ export default function VoiceKhataPage() {
         {/* Fixed Glassy Rolls-Royce Atelier Top Header */}
         <header className="fixed inset-x-0 top-0 z-30 border-b border-white/[0.08] bg-gradient-to-b from-[#07070b]/90 via-[#07070b]/60 to-[#07070b]/25 shadow-[0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-2xl">
           <div className="mx-auto grid max-w-[1600px] grid-cols-3 items-center px-4 py-3 sm:px-8">
-            {/* Left: Glassy Menu Trigger & Command Popover */}
+            {/* Left: Rolls-Royce Curtain Menu Trigger */}
             <div className="flex items-center justify-start">
               <button
                 type="button"
-                {...({ popovertarget: menuPopoverId } as Record<string, string>)}
+                onClick={() => setMenuOpen((o) => !o)}
+                aria-expanded={menuOpen}
                 aria-label="Open Atelier Menu"
-                className="ghost-pill inline-flex items-center gap-2 px-3.5 py-1.5 text-[10px] font-light uppercase tracking-[0.26em] text-zinc-200 transition hover:text-white"
+                className="group inline-flex items-center gap-3 px-2 py-1.5 text-[11px] font-medium uppercase tracking-[0.2em] text-white transition-opacity duration-300 hover:opacity-75"
               >
-                <Menu className="h-3.5 w-3.5 text-[#d6c3a5]" aria-hidden="true" />
+                <span className="flex w-4 flex-col gap-[4.5px]" aria-hidden="true">
+                  <span className="h-[1px] w-full bg-[#d6c3a5] transition-transform duration-300 group-hover:translate-x-0.5" />
+                  <span className="h-[1px] w-3 bg-white transition-all duration-300 group-hover:w-full" />
+                </span>
                 <span>Menu</span>
               </button>
-
-              <div
-                ref={menuPopoverRef}
-                id={menuPopoverId}
-                {...({ popover: "auto" } as Record<string, string>)}
-                className="atelier-dropdown atelier-glass-strong w-[min(92vw,336px)] rounded-3xl p-3 text-left text-xs text-zinc-200"
-              >
-                {/* Menu Brand Mini-Header */}
-                <div className="mb-2 flex items-center justify-between border-b border-white/[0.08] px-3 pb-2.5 pt-1">
-                  <div>
-                    <div className="font-editorial text-base font-light tracking-[0.14em] text-[#f5f2eb]">
-                      VoiceKhata
-                    </div>
-                    <div className="text-[9px] uppercase tracking-[0.22em] text-[#d6c3a5]/85">
-                      Command Atelier
-                    </div>
-                  </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[9px] uppercase tracking-[0.16em] text-zinc-300">
-                    <span className={`h-1.5 w-1.5 rounded-full ${wsConnected ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]" : "bg-zinc-500"}`} />
-                    {wsConnected ? "Live" : "Rest"}
-                  </span>
-                </div>
-
-                <div className="px-2.5 pb-1 pt-0.5 text-[9px] uppercase tracking-[0.24em] text-zinc-500">
-                  Workspace
-                </div>
-                <div className="space-y-1">
-                  {TABS.map((t, idx) => {
-                    const Icon = t.icon;
-                    const active = drawerOpen && activeTab === t.id;
-                    const showBadge = t.id === "agents" && pendingApprovalsCount > 0;
-                    const subtitleMap: Record<AppTab, string> = {
-                      khata: "Daily cash, sales & expenses",
-                      udhari: "Overdue receivables & WhatsApp",
-                      gst: "HSN register & tax summary",
-                      forecast: "30-day cashflow & PayScore",
-                      agents: "Approvals, heartbeats & budgets",
-                      sarvam: "7 voice workflows & Eval Lab",
-                      engine: "30K KB, anomalies & IFSC",
-                    };
-                    return (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => openWorkspaceTab(t.id)}
-                        className={`group flex w-full items-center justify-between rounded-2xl border px-2.5 py-2 text-left transition ${
-                          active
-                            ? "border-[#d6c3a5]/45 bg-gradient-to-r from-[#d6c3a5]/15 to-white/[0.04] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                            : "border-transparent text-zinc-300 hover:border-white/10 hover:bg-white/[0.05] hover:text-white"
-                        }`}
-                      >
-                        <span className="flex items-center gap-2.5 min-w-0">
-                          <span
-                            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border transition ${
-                              active
-                                ? "border-[#d6c3a5]/50 bg-[#d6c3a5]/20 text-[#f4ead8]"
-                                : "border-white/10 bg-white/[0.04] text-[#d6c3a5]/90 group-hover:border-[#d6c3a5]/35 group-hover:bg-[#d6c3a5]/10"
-                            }`}
-                          >
-                            <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                          </span>
-                          <span className="min-w-0">
-                            <span className="block text-[11px] font-medium uppercase tracking-[0.16em]">
-                              {t.label}
-                            </span>
-                            <span className="block truncate text-[10px] font-light text-zinc-500 group-hover:text-zinc-400">
-                              {subtitleMap[t.id]}
-                            </span>
-                          </span>
-                        </span>
-                        <span className="ml-2 flex shrink-0 items-center gap-1.5">
-                          {showBadge && (
-                            <span className="rounded-full bg-[#d6c3a5] px-1.5 py-0.5 text-[9px] font-semibold text-black">
-                              {pendingApprovalsCount}
-                            </span>
-                          )}
-                          <span className="rounded border border-white/10 bg-white/[0.03] px-1.5 py-0.5 font-mono text-[9px] text-zinc-500">
-                            {idx + 1}
-                          </span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="my-2.5 border-t border-white/[0.08]" />
-
-                <div className="px-2.5 pb-1.5 text-[9px] uppercase tracking-[0.24em] text-zinc-500">
-                  Quick Controls
-                </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      closeMenuPopover();
-                      void handleMorningBriefing();
-                    }}
-                    className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-2 text-[10px] uppercase tracking-[0.14em] text-zinc-200 transition hover:border-[#d6c3a5]/40 hover:bg-[#d6c3a5]/10 hover:text-white"
-                  >
-                    <Volume2 className="h-3.5 w-3.5 shrink-0 text-[#d6c3a5]" aria-hidden="true" />
-                    <span className="truncate">Briefing</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    aria-pressed={ttsMuted}
-                    onClick={() => {
-                      const nextMuted = !ttsMuted;
-                      setTtsMuted(nextMuted);
-                      if (nextMuted) {
-                        stopAllSpeech();
-                        setStage((s) => (s === "speaking" ? "idle" : s));
-                      }
-                      closeMenuPopover();
-                    }}
-                    className="flex items-center justify-between gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-2 text-[10px] uppercase tracking-[0.14em] text-zinc-200 transition hover:border-[#d6c3a5]/40 hover:bg-[#d6c3a5]/10 hover:text-white"
-                  >
-                    <span className="inline-flex items-center gap-1.5 truncate">
-                      {ttsMuted ? (
-                        <VolumeX className="h-3.5 w-3.5 shrink-0 text-zinc-500" aria-hidden="true" />
-                      ) : (
-                        <Volume2 className="h-3.5 w-3.5 shrink-0 text-[#d6c3a5]" aria-hidden="true" />
-                      )}
-                      <span>Voice</span>
-                    </span>
-                    <span className={`text-[9px] ${ttsMuted ? "text-zinc-500" : "text-[#d6c3a5]"}`}>
-                      {ttsMuted ? "Off" : "On"}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLanguage((l) => (l === "hi-IN" ? "en-IN" : "hi-IN"));
-                      closeMenuPopover();
-                    }}
-                    className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-2 text-[10px] uppercase tracking-[0.14em] text-zinc-200 transition hover:border-[#d6c3a5]/40 hover:bg-[#d6c3a5]/10 hover:text-white"
-                  >
-                    <span>Locale</span>
-                    <span className="font-mono text-[9px] text-[#d6c3a5]">{language}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      closeMenuPopover();
-                      setSettingsOpen(true);
-                    }}
-                    className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-2 text-[10px] uppercase tracking-[0.14em] text-zinc-200 transition hover:border-[#d6c3a5]/40 hover:bg-[#d6c3a5]/10 hover:text-white"
-                  >
-                    <Settings className="h-3.5 w-3.5 shrink-0 text-[#d6c3a5]" aria-hidden="true" />
-                    <span className="truncate">Shop &amp; UPI</span>
-                  </button>
-                </div>
-
-                <div className="mt-2.5 flex items-center justify-between border-t border-white/[0.08] px-2.5 pt-2.5">
-                  <span className="truncate text-[9px] uppercase tracking-[0.16em] text-zinc-500">
-                    {backendMode}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      closeMenuPopover();
-                      void handleResetDemo();
-                    }}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[9px] uppercase tracking-[0.14em] text-zinc-400 transition hover:bg-white/[0.06] hover:text-white"
-                  >
-                    <RotateCcw className="h-2.5 w-2.5" aria-hidden="true" />
-                    Reset
-                  </button>
-                </div>
-              </div>
             </div>
 
             {/* Center: Couture Serif Brand Wordmark */}
@@ -1306,6 +1132,37 @@ export default function VoiceKhataPage() {
             }
           />
         </main>
+
+        {/* Rolls-Royce–Style Full-Height Left Curtain Navigation Menu */}
+        <AtelierMenu
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          activeTab={activeTab}
+          drawerOpen={drawerOpen}
+          pendingApprovalsCount={pendingApprovalsCount}
+          wsConnected={wsConnected}
+          backendMode={backendMode}
+          ttsMuted={ttsMuted}
+          language={language}
+          onOpenTab={openWorkspaceTab}
+          onOpenSarvamMode={(m) => {
+            setInitialSarvamMode(m);
+            setActiveTab("sarvam");
+            setDrawerOpen(true);
+          }}
+          onMorningBriefing={() => void handleMorningBriefing()}
+          onToggleMute={() => {
+            const nextMuted = !ttsMuted;
+            setTtsMuted(nextMuted);
+            if (nextMuted) {
+              stopAllSpeech();
+              setStage((s) => (s === "speaking" ? "idle" : s));
+            }
+          }}
+          onToggleLanguage={() => setLanguage((l) => (l === "hi-IN" ? "en-IN" : "hi-IN"))}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onResetDemo={() => void handleResetDemo()}
+        />
 
         {/* Slide-Over Frosted Glass Atelier Drawer (Off-screen until opened) */}
         <AnimatePresence>
