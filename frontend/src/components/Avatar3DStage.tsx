@@ -412,7 +412,7 @@ export function Avatar3DStage({
           <div
             id={studioPopoverId}
             {...({ popover: "auto" } as Record<string, string>)}
-            className="atelier-dropdown-end max-h-[72vh] w-[min(92vw,350px)] overflow-y-auto rounded-2xl border border-white/15 bg-[#0c0c10]/95 p-4 text-left text-zinc-100 shadow-2xl backdrop-blur-2xl"
+            className="atelier-dropdown-end atelier-glass-strong max-h-[72vh] w-[min(92vw,356px)] overflow-y-auto rounded-3xl p-4 text-left text-zinc-100"
           >
             <div className="space-y-4">
               {/* Camera & Reset */}

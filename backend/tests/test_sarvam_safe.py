@@ -154,6 +154,41 @@ class TestSarvamSafeGuards(unittest.TestCase):
         hdrs = sarvam_llm._build_sarvam_headers("k", session_id="sess-123")
         self.assertEqual(hdrs["x-session-affinity"], "sess-123")
 
+    def test_audio_tags_stripped_with_pace_controls(self) -> None:
+        txt, pace = sarvam_tts._extract_audio_tag_controls("[excited] Aaj bikri badhiya rahi! [pause] Shabaash.")
+        self.assertNotIn("[", txt)
+        self.assertNotIn("]", txt)
+        self.assertIn("...", txt)
+        self.assertEqual(pace, 1.08)
+
+        txt2, pace2 = sarvam_tts._extract_audio_tag_controls("[warm] Namaste Mata ji.")
+        self.assertEqual(txt2, "Namaste Mata ji.")
+        self.assertEqual(pace2, 0.90)
+
+    def test_scam_shield_post_call_evaluation_criteria(self) -> None:
+        s1 = scam_shield.start_session(scam_shield.StartSessionReq(scenario_id="upi_collect"))
+        leak = asyncio.run(
+            scam_shield.handle_turn(
+                scam_shield.TurnReq(session_id=s1["session_id"], user_text="Mera OTP 482910 hai")
+            )
+        )
+        crit = leak["evaluation_criteria"]
+        self.assertEqual(len(crit), 3)
+        self.assertEqual(crit[0]["result"], "failure")
+
+        s2 = scam_shield.start_session(scam_shield.StartSessionReq(scenario_id="digital_arrest"))
+        safe = asyncio.run(
+            scam_shield.handle_turn(
+                scam_shield.TurnReq(
+                    session_id=s2["session_id"],
+                    user_text="Nahi fake scam hai, main 1930 cyber branch par report karunga",
+                )
+            )
+        )
+        crit_safe = safe["evaluation_criteria"]
+        self.assertEqual(len(crit_safe), 3)
+        self.assertTrue(all(c["result"] == "success" for c in crit_safe))
+
 
 if __name__ == "__main__":
     unittest.main()

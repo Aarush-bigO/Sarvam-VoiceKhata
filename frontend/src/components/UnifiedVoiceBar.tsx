@@ -178,17 +178,19 @@ export function UnifiedVoiceBar({
               exit={{ opacity: 0 }}
               className="text-center"
             >
-              <p className="font-editorial text-xl font-light italic tracking-wide text-[#f5f2eb]/80 drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)] sm:text-2xl">
+              <p className="font-editorial rounded-full bg-black/35 px-4 py-0.5 text-xl font-light italic tracking-wide text-[#f5f2eb]/95 shadow-[0_4px_24px_rgba(0,0,0,0.65)] backdrop-blur-md sm:text-2xl">
                 Speak your ledger.
               </p>
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* Minimalist Floating Frosted Pill Command Bar */}
+        {/* Minimalist Floating Frosted Glass Pill Command Bar */}
         <form
           onSubmit={handleFormSubmit}
-          className="pointer-events-auto flex w-full max-w-[580px] items-center gap-2 rounded-full border border-white/20 bg-[#0b0b0f]/75 p-1.5 shadow-[0_20px_70px_rgba(0,0,0,0.85)] backdrop-blur-2xl transition focus-within:border-[#d6c3a5]"
+          className={`atelier-glass pointer-events-auto flex w-full max-w-[600px] items-center gap-2 rounded-full p-1.5 transition focus-within:border-[#d6c3a5]/70 ${
+            isListening || stage === "speaking" ? "voice-bar-active" : ""
+          }`}
         >
           <motion.button
             type="button"
@@ -209,20 +211,22 @@ export function UnifiedVoiceBar({
             aria-label={isListening ? "Stop voice capture" : "Start voice capture (Control+Space)"}
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition ${
               isListening
-                ? "border-white bg-white text-black"
+                ? "border-[#f4ead8] bg-[#d6c3a5] text-black shadow-[0_0_24px_rgba(214,195,165,0.45)]"
                 : isProcessing
                 ? "border-[#d6c3a5] bg-[#d6c3a5] text-black"
                 : stage === "speaking"
-                ? "border-[#d6c3a5] text-[#d6c3a5]"
-                : "border-white/25 text-white hover:border-[#d6c3a5]"
+                ? "border-[#d6c3a5]/80 bg-[#d6c3a5]/15 text-[#f4ead8]"
+                : "border-white/20 bg-white/[0.05] text-white hover:border-[#d6c3a5]/70 hover:bg-[#d6c3a5]/15"
             }`}
           >
             {isProcessing ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : stage === "speaking" ? (
-              <Volume2 className="h-4 w-4 animate-pulse" aria-hidden="true" />
-            ) : isListening ? (
-              <MicOff className="h-4 w-4" aria-hidden="true" />
+            ) : stage === "speaking" || isListening ? (
+              <span className="flex h-3.5 items-center gap-[2.5px]" aria-hidden="true">
+                <span className={`voice-eq-bar h-3 w-[2px] rounded-full ${isListening ? "bg-black" : "bg-[#f4ead8]"}`} style={{ animationDelay: "0ms" }} />
+                <span className={`voice-eq-bar h-4 w-[2px] rounded-full ${isListening ? "bg-black" : "bg-[#f4ead8]"}`} style={{ animationDelay: "160ms" }} />
+                <span className={`voice-eq-bar h-2.5 w-[2px] rounded-full ${isListening ? "bg-black" : "bg-[#f4ead8]"}`} style={{ animationDelay: "320ms" }} />
+              </span>
             ) : (
               <Mic className="h-4 w-4" aria-hidden="true" />
             )}
@@ -240,50 +244,53 @@ export function UnifiedVoiceBar({
             placeholder={speechSupported ? "Speak or command..." : "Enter command..."}
             aria-keyshortcuts="/"
             disabled={isProcessing}
-            className="min-w-0 flex-1 bg-transparent px-1.5 text-xs font-light tracking-wide text-white placeholder-zinc-500 focus:outline-none sm:text-sm"
+            className="min-w-0 flex-1 bg-transparent px-1.5 text-xs font-light tracking-wide text-white placeholder-zinc-400/80 focus:outline-none sm:text-sm"
           />
 
-          {/* Quick Prompts & Scan tucked cleanly inside upward dropdown */}
+          {/* Quick Prompts & Scan tucked cleanly inside glassy upward dropdown */}
           <button
             type="button"
             {...({ popovertarget: samplesPopoverId } as Record<string, string>)}
-            className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[9px] uppercase tracking-[0.18em] text-zinc-400 transition hover:text-white sm:px-2.5 sm:text-[10px] sm:tracking-[0.22em]"
+            className="inline-flex items-center gap-1 rounded-full border border-transparent px-2.5 py-1 text-[9px] uppercase tracking-[0.18em] text-zinc-300 transition hover:border-white/15 hover:bg-white/[0.06] hover:text-white sm:text-[10px] sm:tracking-[0.2em]"
           >
             <span>Prompts</span>
-            <ChevronDown className="h-3 w-3" aria-hidden="true" />
+            <ChevronDown className="h-3 w-3 opacity-70" aria-hidden="true" />
           </button>
           <div
             ref={samplesPopoverRef}
             id={samplesPopoverId}
             {...({ popover: "auto" } as Record<string, string>)}
-            className="atelier-dropdown-up-end w-72 rounded-2xl border border-white/15 bg-[#0c0c10]/95 p-2 text-left text-xs text-zinc-200 shadow-2xl backdrop-blur-2xl"
+            className="atelier-dropdown-up-end atelier-glass-strong flex max-h-[300px] w-72 flex-col overflow-hidden rounded-3xl p-2.5 text-left text-xs text-zinc-200"
           >
-            <div className="px-2.5 py-1.5 text-[10px] uppercase tracking-[0.22em] text-zinc-500">
+            <div className="shrink-0 px-2.5 pb-1.5 pt-1 text-[9px] uppercase tracking-[0.24em] text-[#d6c3a5]/85">
               Voice Prompts
             </div>
-            {QUICK_PROMPTS.map((ex) => (
-              <button
-                key={ex}
-                type="button"
-                onClick={() => {
-                  closeSamplesPopover();
-                  onSubmitText(ex);
-                }}
-                className="block w-full rounded-xl px-2.5 py-2 text-left text-xs font-light text-zinc-200 hover:bg-white/10 hover:text-white"
-              >
-                {ex}
-              </button>
-            ))}
-            <div className="my-1 border-t border-white/10" />
+            <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-1">
+              {QUICK_PROMPTS.map((ex) => (
+                <button
+                  key={ex}
+                  type="button"
+                  onClick={() => {
+                    closeSamplesPopover();
+                    onSubmitText(ex);
+                  }}
+                  className="block w-full rounded-xl border border-transparent px-2.5 py-2 text-left text-xs font-light text-zinc-200 transition hover:border-white/10 hover:bg-white/[0.06] hover:text-white"
+                >
+                  {ex}
+                </button>
+              ))}
+            </div>
+            <div className="my-2 border-t border-white/[0.08]" />
             <button
               type="button"
               onClick={() => {
                 closeSamplesPopover();
                 onScanSample("khata");
               }}
-              className="block w-full rounded-xl px-2.5 py-2 text-left text-[11px] uppercase tracking-[0.18em] text-[#d6c3a5] hover:bg-white/10"
+              className="flex w-full items-center justify-between rounded-xl border border-[#d6c3a5]/25 bg-[#d6c3a5]/[0.08] px-3 py-2 text-left text-[10px] uppercase tracking-[0.18em] text-[#f4ead8] transition hover:border-[#d6c3a5]/50 hover:bg-[#d6c3a5]/15"
             >
-              Scan Paper Khata
+              <span>Scan Paper Khata</span>
+              <Camera className="h-3.5 w-3.5 text-[#d6c3a5]" aria-hidden="true" />
             </button>
           </div>
 

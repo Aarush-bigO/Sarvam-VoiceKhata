@@ -61,6 +61,7 @@ interface BentoTabsProps {
   onToggleAgent: (slug: string, nextStatus: "active" | "paused") => void;
   onTriggerHeartbeat: (slug: string) => void;
   onResetAgentBudget: (slug: string, currentCap: number) => void;
+  initialSarvamMode?: "eval" | "scam" | "drama" | "debate" | "whatsapp" | "roz" | "sync";
   onSpeakToAvatar?: (
     text: string,
     opts?: { personaId?: string; mood?: "happy" | "neutral" | "thinking" | "alert"; gesture?: "namaste" | "ok" | "think" | "wave" }
@@ -91,6 +92,7 @@ export function BentoTabs({
   onToggleAgent,
   onTriggerHeartbeat,
   onResetAgentBudget,
+  initialSarvamMode,
   onSpeakToAvatar,
 }: BentoTabsProps) {
   const [entrySearch, setEntrySearch] = useState("");
@@ -170,7 +172,7 @@ export function BentoTabs({
   };
 
   if (activeTab === "sarvam") {
-    return <SarvamSuitePanel onSpeakToAvatar={onSpeakToAvatar} />;
+    return <SarvamSuitePanel initialMode={initialSarvamMode} onSpeakToAvatar={onSpeakToAvatar} />;
   }
 
   if (activeTab === "engine") {

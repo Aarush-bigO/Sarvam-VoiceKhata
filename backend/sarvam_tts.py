@@ -64,6 +64,29 @@ _URL_RE = re.compile(r"https?://\S+")
 _MULTI_SPACE_RE = re.compile(r"\s+")
 _MD_RE = re.compile(r"[*_`#~]+")
 _NOISE_TRANSCRIPT_RE = re.compile(r"^\s*(\(no speech detected\)|\[silence\]|\[inaudible\]|\.\.\.|—|-)\s*$", re.I)
+_AUDIO_TAG_RE = re.compile(r"\[(warm|excited|whispers|pause|laughs|sighs|calm|serious)\]", re.I)
+
+
+def _extract_audio_tag_controls(text: str) -> tuple[str, Optional[float]]:
+    """Convert inline ElevenLabs-style [audio tags] into pace/pause cues without speaking brackets aloud."""
+    tags = [t.lower() for t in _AUDIO_TAG_RE.findall(text)]
+    pace_override: Optional[float] = None
+    if "excited" in tags:
+        pace_override = 1.08
+    elif "whispers" in tags or "calm" in tags or "warm" in tags:
+        pace_override = 0.90
+    elif "serious" in tags:
+        pace_override = 0.94
+
+    # Replace [pause]/[sighs]/[laughs] with natural punctuation so TTS breathes instead of reading words
+    def _sub_tag(m: re.Match[str]) -> str:
+        name = m.group(1).lower()
+        if name in ("pause", "sighs"):
+            return " ... "
+        return " "
+
+    stripped = _AUDIO_TAG_RE.sub(_sub_tag, text)
+    return _MULTI_SPACE_RE.sub(" ", stripped).strip(), pace_override
 
 # Bounded LRU cache for instant sub-10ms repeat phrases
 _SARVAM_CACHE: OrderedDict[tuple[str, str, str, float], tuple[bytes, str]] = OrderedDict()
@@ -249,7 +272,8 @@ async def synthesize_sarvam_tts(
     t0 = time.perf_counter()
     _TTS_METRICS["requests"] += 1
 
-    cleaned = _clean_text_for_tts(text)
+    cleaned_raw = _clean_text_for_tts(text)
+    cleaned, tag_pace = _extract_audio_tag_controls(cleaned_raw)
     if not cleaned:
         _TTS_METRICS["skipped_empty"] += 1
         return None
@@ -268,7 +292,7 @@ async def synthesize_sarvam_tts(
     profile = PERSONA_SARVAM_MAP.get(persona_id, PERSONA_SARVAM_MAP["Riya"])
     chosen_speaker = (speaker or os.getenv("SARVAM_DEFAULT_SPEAKER", "") or profile["speaker"]).strip()
     target_lang = _infer_language_code(cleaned, language_code)
-    chosen_pace = float(pace if pace is not None else profile["pace"])
+    chosen_pace = float(pace if pace is not None else (tag_pace if tag_pace is not None else profile["pace"]))
 
     cache_key = (cleaned, chosen_speaker, target_lang, chosen_pace)
     if sample_rate == 24000 and not dict_id and cache_key in _SARVAM_CACHE:

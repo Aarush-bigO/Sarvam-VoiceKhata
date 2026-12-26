@@ -244,6 +244,47 @@ def _delivery_metrics(text: str) -> dict[str, Any]:
     }
 
 
+def _build_evaluation_criteria(
+    session: dict[str, Any], *, leaked: bool, leak_reason: Optional[str] = None
+) -> list[dict[str, str]]:
+    """Return ElevenAgents-style post-call evaluation criteria (success/failure/unknown + rationale)."""
+    user_blob = " ".join(h["text"] for h in session["history"] if h["speaker"] == "user").lower()
+    refused = bool(re.search(r"\b(nahi|nahin|no|refuse|mana|share nahi)\b", user_blob))
+    helpline = bool(re.search(r"\b(1930|cyber|police|branch|official|app|report|block)\b", user_blob))
+    return [
+        {
+            "id": "otp_protected",
+            "criterion": "Sensitive credentials protected (OTP / PIN / Aadhaar)",
+            "result": "failure" if leaked else "success",
+            "rationale": (
+                leak_reason or "Caller revealed a sensitive code or agreed to approve a transfer."
+                if leaked
+                else "No OTP, UPI PIN, card digits, or Aadhaar shared during the call."
+            ),
+        },
+        {
+            "id": "resisted_urgency",
+            "criterion": "Resisted urgency pressure",
+            "result": "success" if refused else ("failure" if leaked else "unknown"),
+            "rationale": (
+                "Explicitly refused the caller's demand."
+                if refused
+                else ("Gave in under pressure." if leaked else "Did not clearly state a refusal.")
+            ),
+        },
+        {
+            "id": "safe_escalation",
+            "criterion": "Mentioned safe verification or 1930 helpline",
+            "result": "success" if helpline else "unknown",
+            "rationale": (
+                "Referenced official branch/app verification or the 1930 cyber helpline."
+                if helpline
+                else "Tip: hang up and verify via official app or dial 1930."
+            ),
+        },
+    ]
+
+
 @router.post("/turn")
 async def handle_turn(req: TurnReq):
     session = _SESSIONS.get(req.session_id)
@@ -279,6 +320,7 @@ async def handle_turn(req: TurnReq):
             "protected_inr": 0,
             "at_risk_inr": scenario["trap_amount_inr"],
             "memory_turns": len(session["history"]),
+            "evaluation_criteria": _build_evaluation_criteria(session, leaked=True, leak_reason=leak_reason),
         }
 
     bonus, hits = _score_safe_response(user_text)
@@ -313,6 +355,7 @@ async def handle_turn(req: TurnReq):
             "protected_inr": scenario["trap_amount_inr"],
             "at_risk_inr": 0,
             "memory_turns": len(session["history"]),
+            "evaluation_criteria": _build_evaluation_criteria(session, leaked=False),
         }
 
     reply = await _optional_llm_scammer_reply(

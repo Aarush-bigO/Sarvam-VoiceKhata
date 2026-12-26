@@ -126,6 +126,21 @@ export default function VoiceKhataPage() {
   }, []);
   const [activeTab, setActiveTab] = useState<AppTab>("khata");
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [initialSarvamMode, setInitialSarvamMode] = useState<
+    "eval" | "scam" | "drama" | "debate" | "whatsapp" | "roz" | "sync" | undefined
+  >(undefined);
+
+  // Support 1-click judge deep links: ?mode=scam | eval | roz | drama | debate | whatsapp | sync
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const m = params.get("mode")?.toLowerCase();
+    const valid = ["eval", "scam", "drama", "debate", "whatsapp", "roz", "sync"];
+    if (m && valid.includes(m)) {
+      setInitialSarvamMode(m as "eval" | "scam" | "drama" | "debate" | "whatsapp" | "roz" | "sync");
+      setActiveTab("sarvam");
+      setDrawerOpen(true);
+    }
+  }, []);
   const openWorkspaceTab = useCallback(
     (tab: AppTab) => {
       setActiveTab(tab);
@@ -946,18 +961,18 @@ export default function VoiceKhataPage() {
           Skip to content
         </a>
 
-        {/* Fixed Rolls-Royce Atelier Top Header */}
-        <header className="fixed inset-x-0 top-0 z-30 border-b border-white/[0.06] bg-gradient-to-b from-[#050507]/85 via-[#050507]/45 to-transparent backdrop-blur-md">
-          <div className="mx-auto grid max-w-[1600px] grid-cols-3 items-center px-5 py-3.5 sm:px-8">
-            {/* Left: Menu Dropdown */}
+        {/* Fixed Glassy Rolls-Royce Atelier Top Header */}
+        <header className="fixed inset-x-0 top-0 z-30 border-b border-white/[0.08] bg-gradient-to-b from-[#07070b]/90 via-[#07070b]/60 to-[#07070b]/25 shadow-[0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-2xl">
+          <div className="mx-auto grid max-w-[1600px] grid-cols-3 items-center px-4 py-3 sm:px-8">
+            {/* Left: Glassy Menu Trigger & Command Popover */}
             <div className="flex items-center justify-start">
               <button
                 type="button"
                 {...({ popovertarget: menuPopoverId } as Record<string, string>)}
                 aria-label="Open Atelier Menu"
-                className="inline-flex items-center gap-2.5 text-[11px] font-light uppercase tracking-[0.28em] text-zinc-300 transition hover:text-white"
+                className="ghost-pill inline-flex items-center gap-2 px-3.5 py-1.5 text-[10px] font-light uppercase tracking-[0.26em] text-zinc-200 transition hover:text-white"
               >
-                <Menu className="h-4 w-4 text-[#d6c3a5]" aria-hidden="true" />
+                <Menu className="h-3.5 w-3.5 text-[#d6c3a5]" aria-hidden="true" />
                 <span>Menu</span>
               </button>
 
@@ -965,59 +980,102 @@ export default function VoiceKhataPage() {
                 ref={menuPopoverRef}
                 id={menuPopoverId}
                 {...({ popover: "auto" } as Record<string, string>)}
-                className="atelier-dropdown w-72 rounded-2xl border border-white/15 bg-[#0c0c10]/95 p-3 text-left text-xs text-zinc-200 shadow-2xl backdrop-blur-2xl"
+                className="atelier-dropdown atelier-glass-strong w-[min(92vw,336px)] rounded-3xl p-3 text-left text-xs text-zinc-200"
               >
-                <div className="px-3 py-1.5 text-[10px] uppercase tracking-[0.26em] text-zinc-500">
-                  Workspace Drawers
+                {/* Menu Brand Mini-Header */}
+                <div className="mb-2 flex items-center justify-between border-b border-white/[0.08] px-3 pb-2.5 pt-1">
+                  <div>
+                    <div className="font-editorial text-base font-light tracking-[0.14em] text-[#f5f2eb]">
+                      VoiceKhata
+                    </div>
+                    <div className="text-[9px] uppercase tracking-[0.22em] text-[#d6c3a5]/85">
+                      Command Atelier
+                    </div>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[9px] uppercase tracking-[0.16em] text-zinc-300">
+                    <span className={`h-1.5 w-1.5 rounded-full ${wsConnected ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]" : "bg-zinc-500"}`} />
+                    {wsConnected ? "Live" : "Rest"}
+                  </span>
                 </div>
-                <div className="space-y-0.5">
-                  {TABS.map((t) => {
+
+                <div className="px-2.5 pb-1 pt-0.5 text-[9px] uppercase tracking-[0.24em] text-zinc-500">
+                  Workspace
+                </div>
+                <div className="space-y-1">
+                  {TABS.map((t, idx) => {
                     const Icon = t.icon;
                     const active = drawerOpen && activeTab === t.id;
                     const showBadge = t.id === "agents" && pendingApprovalsCount > 0;
+                    const subtitleMap: Record<AppTab, string> = {
+                      khata: "Daily cash, sales & expenses",
+                      udhari: "Overdue receivables & WhatsApp",
+                      gst: "HSN register & tax summary",
+                      forecast: "30-day cashflow & PayScore",
+                      agents: "Approvals, heartbeats & budgets",
+                      sarvam: "7 voice workflows & Eval Lab",
+                      engine: "30K KB, anomalies & IFSC",
+                    };
                     return (
                       <button
                         key={t.id}
                         type="button"
                         onClick={() => openWorkspaceTab(t.id)}
-                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-[11px] uppercase tracking-[0.2em] transition ${
+                        className={`group flex w-full items-center justify-between rounded-2xl border px-2.5 py-2 text-left transition ${
                           active
-                            ? "bg-white/[0.08] text-white"
-                            : "text-zinc-400 hover:bg-white/[0.04] hover:text-white"
+                            ? "border-[#d6c3a5]/45 bg-gradient-to-r from-[#d6c3a5]/15 to-white/[0.04] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+                            : "border-transparent text-zinc-300 hover:border-white/10 hover:bg-white/[0.05] hover:text-white"
                         }`}
                       >
-                        <span className="inline-flex items-center gap-2.5">
-                          <Icon className="h-3.5 w-3.5 text-[#d6c3a5]" aria-hidden="true" />
-                          {t.label}
-                        </span>
-                        {showBadge && (
-                          <span className="rounded-full bg-[#d6c3a5] px-1.5 py-0.5 text-[9px] font-semibold text-black">
-                            {pendingApprovalsCount}
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border transition ${
+                              active
+                                ? "border-[#d6c3a5]/50 bg-[#d6c3a5]/20 text-[#f4ead8]"
+                                : "border-white/10 bg-white/[0.04] text-[#d6c3a5]/90 group-hover:border-[#d6c3a5]/35 group-hover:bg-[#d6c3a5]/10"
+                            }`}
+                          >
+                            <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                           </span>
-                        )}
+                          <span className="min-w-0">
+                            <span className="block text-[11px] font-medium uppercase tracking-[0.16em]">
+                              {t.label}
+                            </span>
+                            <span className="block truncate text-[10px] font-light text-zinc-500 group-hover:text-zinc-400">
+                              {subtitleMap[t.id]}
+                            </span>
+                          </span>
+                        </span>
+                        <span className="ml-2 flex shrink-0 items-center gap-1.5">
+                          {showBadge && (
+                            <span className="rounded-full bg-[#d6c3a5] px-1.5 py-0.5 text-[9px] font-semibold text-black">
+                              {pendingApprovalsCount}
+                            </span>
+                          )}
+                          <span className="rounded border border-white/10 bg-white/[0.03] px-1.5 py-0.5 font-mono text-[9px] text-zinc-500">
+                            {idx + 1}
+                          </span>
+                        </span>
                       </button>
                     );
                   })}
                 </div>
 
-                <div className="my-2.5 border-t border-white/10" />
+                <div className="my-2.5 border-t border-white/[0.08]" />
 
-                <div className="px-3 py-1.5 text-[10px] uppercase tracking-[0.26em] text-zinc-500">
-                  Atelier Controls
+                <div className="px-2.5 pb-1.5 text-[9px] uppercase tracking-[0.24em] text-zinc-500">
+                  Quick Controls
                 </div>
-                <div className="space-y-0.5">
+                <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
                     onClick={() => {
                       closeMenuPopover();
                       void handleMorningBriefing();
                     }}
-                    className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-[11px] uppercase tracking-[0.18em] text-zinc-300 hover:bg-white/[0.04] hover:text-white"
+                    className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-2 text-[10px] uppercase tracking-[0.14em] text-zinc-200 transition hover:border-[#d6c3a5]/40 hover:bg-[#d6c3a5]/10 hover:text-white"
                   >
-                    <span className="inline-flex items-center gap-2.5">
-                      <Volume2 className="h-3.5 w-3.5 text-[#d6c3a5]" aria-hidden="true" />
-                      Briefing
-                    </span>
+                    <Volume2 className="h-3.5 w-3.5 shrink-0 text-[#d6c3a5]" aria-hidden="true" />
+                    <span className="truncate">Briefing</span>
                   </button>
 
                   <button
@@ -1032,17 +1090,19 @@ export default function VoiceKhataPage() {
                       }
                       closeMenuPopover();
                     }}
-                    className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-[11px] uppercase tracking-[0.18em] text-zinc-300 hover:bg-white/[0.04] hover:text-white"
+                    className="flex items-center justify-between gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-2 text-[10px] uppercase tracking-[0.14em] text-zinc-200 transition hover:border-[#d6c3a5]/40 hover:bg-[#d6c3a5]/10 hover:text-white"
                   >
-                    <span className="inline-flex items-center gap-2.5">
+                    <span className="inline-flex items-center gap-1.5 truncate">
                       {ttsMuted ? (
-                        <VolumeX className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />
+                        <VolumeX className="h-3.5 w-3.5 shrink-0 text-zinc-500" aria-hidden="true" />
                       ) : (
-                        <Volume2 className="h-3.5 w-3.5 text-[#d6c3a5]" aria-hidden="true" />
+                        <Volume2 className="h-3.5 w-3.5 shrink-0 text-[#d6c3a5]" aria-hidden="true" />
                       )}
-                      Voice Reply
+                      <span>Voice</span>
                     </span>
-                    <span className="text-[10px] text-zinc-500">{ttsMuted ? "Off" : "On"}</span>
+                    <span className={`text-[9px] ${ttsMuted ? "text-zinc-500" : "text-[#d6c3a5]"}`}>
+                      {ttsMuted ? "Off" : "On"}
+                    </span>
                   </button>
 
                   <button
@@ -1051,10 +1111,10 @@ export default function VoiceKhataPage() {
                       setLanguage((l) => (l === "hi-IN" ? "en-IN" : "hi-IN"));
                       closeMenuPopover();
                     }}
-                    className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-[11px] uppercase tracking-[0.18em] text-zinc-300 hover:bg-white/[0.04] hover:text-white"
+                    className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-2 text-[10px] uppercase tracking-[0.14em] text-zinc-200 transition hover:border-[#d6c3a5]/40 hover:bg-[#d6c3a5]/10 hover:text-white"
                   >
-                    <span>Speech Locale</span>
-                    <span className="text-[10px] text-[#d6c3a5]">{language}</span>
+                    <span>Locale</span>
+                    <span className="font-mono text-[9px] text-[#d6c3a5]">{language}</span>
                   </button>
 
                   <button
@@ -1063,58 +1123,62 @@ export default function VoiceKhataPage() {
                       closeMenuPopover();
                       setSettingsOpen(true);
                     }}
-                    className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-[11px] uppercase tracking-[0.18em] text-zinc-300 hover:bg-white/[0.04] hover:text-white"
+                    className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-2 text-[10px] uppercase tracking-[0.14em] text-zinc-200 transition hover:border-[#d6c3a5]/40 hover:bg-[#d6c3a5]/10 hover:text-white"
                   >
-                    <span className="inline-flex items-center gap-2.5">
-                      <Settings className="h-3.5 w-3.5 text-[#d6c3a5]" aria-hidden="true" />
-                      Shop &amp; UPI
-                    </span>
+                    <Settings className="h-3.5 w-3.5 shrink-0 text-[#d6c3a5]" aria-hidden="true" />
+                    <span className="truncate">Shop &amp; UPI</span>
                   </button>
+                </div>
 
+                <div className="mt-2.5 flex items-center justify-between border-t border-white/[0.08] px-2.5 pt-2.5">
+                  <span className="truncate text-[9px] uppercase tracking-[0.16em] text-zinc-500">
+                    {backendMode}
+                  </span>
                   <button
                     type="button"
                     onClick={() => {
                       closeMenuPopover();
                       void handleResetDemo();
                     }}
-                    className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-[11px] uppercase tracking-[0.18em] text-zinc-300 hover:bg-white/[0.04] hover:text-white"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[9px] uppercase tracking-[0.14em] text-zinc-400 transition hover:bg-white/[0.06] hover:text-white"
                   >
-                    <span className="inline-flex items-center gap-2.5">
-                      <RotateCcw className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
-                      Reset Demo
-                    </span>
+                    <RotateCcw className="h-2.5 w-2.5" aria-hidden="true" />
+                    Reset
                   </button>
-                </div>
-
-                <div className="mt-2.5 border-t border-white/10 px-3 pt-2 text-[10px] tracking-[0.16em] text-zinc-500">
-                  {backendMode}
                 </div>
               </div>
             </div>
 
             {/* Center: Couture Serif Brand Wordmark */}
             <div className="text-center">
-              <div className="font-editorial text-sm font-light uppercase tracking-[0.44em] text-[#f5f2eb] sm:text-base">
+              <div className="font-editorial text-sm font-light uppercase tracking-[0.44em] text-[#f5f2eb] drop-shadow-[0_0_24px_rgba(214,195,165,0.2)] sm:text-base">
                 VoiceKhata
               </div>
             </div>
 
-            {/* Right: Ledger Drawer Trigger + Subtle Live Dot */}
-            <div className="flex items-center justify-end gap-3 text-[10px] uppercase tracking-[0.24em] text-zinc-400">
+            {/* Right: Glassy Ledger Drawer Trigger + Live Pill */}
+            <div className="flex items-center justify-end gap-2.5 text-[10px] uppercase tracking-[0.22em] text-zinc-400">
               <button
                 type="button"
                 onClick={() => setDrawerOpen((o) => !o)}
-                className="ghost-pill relative inline-flex items-center gap-2 px-3.5 py-1 text-[10px] font-light uppercase tracking-[0.22em]"
+                className="ghost-pill relative inline-flex items-center gap-2 px-4 py-1.5 text-[10px] font-light uppercase tracking-[0.22em]"
               >
                 <span>Ledger</span>
                 {pendingApprovalsCount > 0 && (
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#d6c3a5]" aria-label={`${pendingApprovalsCount} approvals pending`} />
+                  <span
+                    className="rounded-full bg-[#d6c3a5] px-1.5 py-0.5 text-[9px] font-semibold leading-none text-black"
+                    aria-label={`${pendingApprovalsCount} approvals pending`}
+                  >
+                    {pendingApprovalsCount}
+                  </span>
                 )}
               </button>
-              <span className="hidden items-center gap-1.5 sm:inline-flex">
+              <span className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[9px] text-zinc-300 backdrop-blur-md sm:inline-flex">
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
-                    wsConnected ? "bg-emerald-400" : "bg-zinc-500"
+                    wsConnected
+                      ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]"
+                      : "bg-zinc-500"
                   }`}
                 />
                 <span>{wsConnected ? "Live" : "Rest"}</span>
@@ -1187,7 +1251,7 @@ export default function VoiceKhataPage() {
             footerSlot={
               <div
                 aria-label="Key Metrics"
-                className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-[10px] uppercase tracking-[0.22em] text-zinc-400"
+                className="atelier-glass flex flex-wrap items-center justify-center gap-x-4 gap-y-1 rounded-full px-5 py-1.5 text-[10px] uppercase tracking-[0.2em] text-zinc-300"
               >
                 <button
                   type="button"
@@ -1260,15 +1324,20 @@ export default function VoiceKhataPage() {
                 animate={{ x: 0 }}
                 exit={{ x: "100%" }}
                 transition={{ type: "spring", stiffness: 320, damping: 34 }}
-                className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[660px] flex-col border-l border-white/15 bg-[#09090d]/95 shadow-[-24px_0_80px_rgba(0,0,0,0.85)] backdrop-blur-2xl"
+                className="atelier-glass-strong fixed inset-y-0 right-0 z-50 flex w-full max-w-[min(100vw,720px)] flex-col rounded-none border-y-0 border-r-0 border-l border-white/15 sm:rounded-l-3xl"
               >
+                {/* Subtle ambient champagne top glow inside drawer */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-[radial-gradient(ellipse_70%_60%_at_50%_-10%,rgba(214,195,165,0.12),transparent_70%)]"
+                />
                 {/* Drawer Header */}
-                <div className="flex items-center justify-between border-b border-white/[0.08] px-6 py-4">
-                  <div>
+                <div className="relative flex shrink-0 items-center justify-between border-b border-white/[0.08] px-6 py-4">
+                  <div className="min-w-0">
                     <div className="text-[10px] uppercase tracking-[0.28em] text-[#d6c3a5]">
                       VoiceKhata Atelier
                     </div>
-                    <h2 className="font-editorial text-2xl font-light text-[#f5f2eb]">
+                    <h2 className="truncate font-editorial text-2xl font-light text-[#f5f2eb]">
                       {TABS.find((t) => t.id === activeTab)?.label || "Ledger"}
                     </h2>
                   </div>
@@ -1276,7 +1345,7 @@ export default function VoiceKhataPage() {
                     type="button"
                     onClick={() => setDrawerOpen(false)}
                     aria-label="Close Ledger Drawer"
-                    className="ghost-pill inline-flex h-8 w-8 items-center justify-center text-zinc-400 hover:text-white"
+                    className="ghost-pill inline-flex h-8 w-8 shrink-0 items-center justify-center text-zinc-400 hover:text-white"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -1286,7 +1355,7 @@ export default function VoiceKhataPage() {
                 <nav
                   aria-label="Drawer Workspace Sections"
                   role="tablist"
-                  className="flex items-center gap-6 overflow-x-auto border-b border-white/[0.08] px-6 pt-3"
+                  className="flex shrink-0 items-center gap-6 overflow-x-auto border-b border-white/[0.08] px-6 pt-3"
                 >
                   {TABS.map((t, idx) => {
                     const active = activeTab === t.id;
@@ -1320,7 +1389,7 @@ export default function VoiceKhataPage() {
                 </nav>
 
                 {/* Scrollable Drawer Content */}
-                <div className="flex-1 overflow-y-auto px-6 py-5">
+                <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-6 py-5">
                   <BentoTabs
                     activeTab={activeTab}
                     isLoading={isLoading}
@@ -1347,6 +1416,7 @@ export default function VoiceKhataPage() {
                     onToggleAgent={handleToggleAgent}
                     onTriggerHeartbeat={handleTriggerHeartbeat}
                     onResetAgentBudget={handleResetAgentBudget}
+                    initialSarvamMode={initialSarvamMode}
                     onSpeakToAvatar={(text, opts) => {
                       setLastVoiceReply(text);
                       triggerAvatarReaction({

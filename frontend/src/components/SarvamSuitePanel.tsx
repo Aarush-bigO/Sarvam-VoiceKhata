@@ -83,7 +83,15 @@ interface EvalResult {
 
 type ErrorTag = "clean_pass" | "mispronunciation" | "missing_word" | "extra_content" | "robotic_prosody";
 
+export interface EvalCriterion {
+  id: string;
+  criterion: string;
+  result: "success" | "failure" | "unknown";
+  rationale: string;
+}
+
 export interface SarvamSuitePanelProps {
+  initialMode?: SuiteMode;
   onSpeakToAvatar?: (
     text: string,
     opts?: { personaId?: string; mood?: "happy" | "neutral" | "thinking" | "alert"; gesture?: "namaste" | "ok" | "think" | "wave" }
@@ -102,6 +110,7 @@ type LocalSpeechRec = {
 };
 
 const SPEAKERS = ["Narrator", "Riya", "Kabir", "Meera"];
+const AUDIO_TAG_PILLS = ["[warm]", "[excited]", "[whispers]", "[pause]", "[laughs]", "[sighs]"];
 
 const INDIC_LANGUAGES = [
   { code: "hi-IN", label: "Hindi" },
@@ -116,8 +125,11 @@ const INDIC_LANGUAGES = [
   { code: "pa-IN", label: "Punjabi" },
 ];
 
-export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
-  const [mode, setMode] = useState<SuiteMode>("scam");
+export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePanelProps) {
+  const [mode, setMode] = useState<SuiteMode>(initialMode || "scam");
+  useEffect(() => {
+    if (initialMode) setMode(initialMode);
+  }, [initialMode]);
   const [langCode, setLangCode] = useState("hi-IN");
   const [sampleRate, setSampleRate] = useState<8000 | 24000>(24000);
   const [ttsLabel, setTtsLabel] = useState("Sarvam's latest TTS model");
@@ -266,6 +278,7 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
   const [scamRedFlags, setScamRedFlags] = useState<string[]>([]);
   const [scamTip, setScamTip] = useState("");
   const [scamDelivery, setScamDelivery] = useState<DeliveryMetrics | null>(null);
+  const [scamCriteria, setScamCriteria] = useState<EvalCriterion[]>([]);
   const [scamBusy, setScamBusy] = useState(false);
 
   const startScamCall = async () => {
@@ -284,6 +297,7 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
       setScamRedFlags([]);
       setScamTip("");
       setScamDelivery(null);
+      setScamCriteria([]);
       void speakLine(d.reply, "Kabir", "alert", "think");
     } finally {
       setScamBusy(false);
@@ -313,6 +327,7 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
       if (d.red_flags) setScamRedFlags(d.red_flags);
       if (d.safe_exit_tip) setScamTip(d.safe_exit_tip);
       if (d.delivery) setScamDelivery(d.delivery);
+      if (Array.isArray(d.evaluation_criteria)) setScamCriteria(d.evaluation_criteria);
       if (typeof d.protected_inr === "number" && d.protected_inr > 0) {
         setFraudShieldedInr((prev) => prev + d.protected_inr);
       }
@@ -340,6 +355,7 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
   const [dramaMeta, setDramaMeta] = useState<string>("");
   const [dramaBusy, setDramaBusy] = useState(false);
   const [regenIdx, setRegenIdx] = useState<number | null>(null);
+  const [lineTakes, setLineTakes] = useState<Record<number, { label: string; blob: Blob }[]>>({});
 
   const generateDramaScript = async () => {
     setDramaBusy(true);
@@ -358,6 +374,8 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
         const d = await r.json();
         setDramaTitle(d.title || "Custom Radio Adaptation");
         setDramaLines(d.lines || []);
+        setLineTakes({});
+        setDramaMeta("");
       } else {
         const r = await fetch(`${API_BASE}/api/radio-drama/generate-script`, {
           method: "POST",
@@ -371,6 +389,8 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
         const d = await r.json();
         setDramaTitle(d.title || "VoiceKhata Radio Drama");
         setDramaLines(d.lines || []);
+        setLineTakes({});
+        setDramaMeta("");
       }
     } finally {
       setDramaBusy(false);
@@ -396,7 +416,13 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
         const bin = atob(d.audio_base64);
         const bytes = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        playBlobAudio(new Blob([bytes], { type: "audio/wav" }));
+        const blob = new Blob([bytes], { type: "audio/wav" });
+        setLineTakes((prev) => {
+          const cur = prev[idx] || [];
+          const next = [...cur, { label: `Take ${cur.length + 1}`, blob }];
+          return { ...prev, [idx]: next.slice(-3) };
+        });
+        playBlobAudio(blob);
         setDramaMeta(`Line ${idx + 1} regenerated · ${d.engine_label}`);
       } else {
         setDramaMeta(d.engine_label || "Previewing via avatar voice");
@@ -681,17 +707,25 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
   ];
 
   return (
-    <section className="space-y-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-white/[0.08] pb-4">
-        <div>
-          <h2 className="font-serif text-3xl font-light tracking-wide text-white">
-            Sarvam Suite
-          </h2>
-          <p className="mt-1 text-xs font-light text-zinc-400">
-            Six voice workflows synced to the 3D Avatar &amp; powered by{" "}
-            <span className="text-[#d6c3a5]">Sarvam&apos;s latest TTS model</span>.
-          </p>
+    <section className="space-y-5 min-w-0">
+      {/* Header */}
+      <div className="flex flex-col gap-3 border-b border-white/[0.08] pb-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="font-serif text-3xl font-light tracking-wide text-white">
+              Sarvam Suite
+            </h2>
+            <p className="mt-1 text-xs font-light text-zinc-400">
+              Seven voice workflows synced to the 3D Avatar &amp; powered by{" "}
+              <span className="text-[#d6c3a5]">Sarvam&apos;s latest TTS model</span>.
+            </p>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[10px] uppercase tracking-[0.16em] text-zinc-400">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#d6c3a5]" aria-hidden="true" />
+            {ttsLabel}
+          </span>
         </div>
+
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex overflow-hidden rounded-lg border border-white/15 bg-[#0c0c10] text-[10px]">
             <button
@@ -722,7 +756,7 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
             value={langCode}
             onChange={(e) => setLangCode(e.target.value)}
             aria-label="Output language"
-            className="rounded-lg border border-[#d6c3a5]/40 bg-[#0c0c10] px-2.5 py-1 text-[11px] text-[#f4ead8] focus:border-[#d6c3a5] focus:outline-none"
+            className="rounded-lg border border-[#d6c3a5]/40 bg-[#0c0c10] pl-2.5 pr-6 py-1 text-[11px] text-[#f4ead8] focus:border-[#d6c3a5] focus:outline-none"
           >
             {INDIC_LANGUAGES.map((l) => (
               <option key={l.code} value={l.code}>
@@ -730,13 +764,10 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
               </option>
             ))}
           </select>
-          <span className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">
-            TTS · {ttsLabel}
-          </span>
         </div>
       </div>
 
-      {/* Credit-Exhaustion Alert (Fix catalyst #86 — never fail silently) */}
+      {/* Credit-Exhaustion Alert (HTTP 402 guard) */}
       {creditsExhausted && (
         <div className="flex items-center gap-2 rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -744,27 +775,27 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
         </div>
       )}
 
-      {/* Live Sarvam-Safe Telemetry & ROI Strip */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <div className="rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2">
+      {/* Live Sarvam-Safe Telemetry & ROI Strip — Glassy Stat Tiles */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <div className="atelier-stat rounded-xl px-3.5 py-2.5">
           <div className="text-[9px] uppercase tracking-[0.16em] text-zinc-500">Avg Voice TTFB</div>
-          <div className="mt-0.5 font-mono text-sm text-white">{avgTtfbMs > 0 ? `${avgTtfbMs} ms` : "—"}</div>
+          <div className="mt-1 font-mono text-sm text-white">{avgTtfbMs > 0 ? `${avgTtfbMs} ms` : "—"}</div>
         </div>
-        <div className="rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2">
+        <div className="atelier-stat rounded-xl px-3.5 py-2.5">
           <div className="text-[9px] uppercase tracking-[0.16em] text-zinc-500">LRU Cache Hits</div>
-          <div className="mt-0.5 font-mono text-sm text-[#d6c3a5]">{cacheHits}</div>
+          <div className="mt-1 font-mono text-sm text-[#d6c3a5]">{cacheHits}</div>
         </div>
-        <div className="rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2">
+        <div className="atelier-stat rounded-xl px-3.5 py-2.5">
           <div className="text-[9px] uppercase tracking-[0.16em] text-zinc-500">Fraud Shielded</div>
-          <div className="mt-0.5 font-mono text-sm text-emerald-300">₹{fraudShieldedInr.toLocaleString("en-IN")}</div>
+          <div className="mt-1 font-mono text-sm text-emerald-300">₹{fraudShieldedInr.toLocaleString("en-IN")}</div>
         </div>
-        <div className="rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2">
+        <div className="atelier-stat rounded-xl px-3.5 py-2.5">
           <div className="text-[9px] uppercase tracking-[0.16em] text-zinc-500">Est. TTS Cost</div>
-          <div className="mt-0.5 font-mono text-sm text-zinc-200">₹{estCostInr.toFixed(2)}</div>
+          <div className="mt-1 font-mono text-sm text-zinc-200">₹{estCostInr.toFixed(2)}</div>
         </div>
       </div>
 
-      {/* Mode Switcher */}
+      {/* Mode Switcher — Specular Glass Pills */}
       <div className="flex flex-wrap gap-2">
         {modes.map((m) => {
           const Icon = m.icon;
@@ -774,10 +805,10 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
               key={m.id}
               type="button"
               onClick={() => setMode(m.id)}
-              className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-[11px] uppercase tracking-[0.14em] transition ${
+              className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[11px] uppercase tracking-[0.14em] backdrop-blur-md transition ${
                 active
-                  ? "border-[#d6c3a5]/60 bg-[#d6c3a5]/15 text-[#f4ead8]"
-                  : "border-white/10 bg-white/[0.02] text-zinc-400 hover:border-white/25 hover:text-white"
+                  ? "border-[#d6c3a5]/70 bg-gradient-to-b from-[#d6c3a5]/25 to-[#d6c3a5]/10 text-[#f4ead8] shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_0_20px_rgba(214,195,165,0.14)]"
+                  : "border-white/10 bg-white/[0.03] text-zinc-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] hover:border-white/25 hover:bg-white/[0.06] hover:text-white"
               }`}
             >
               <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -791,14 +822,14 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
       {mode === "eval" && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-light text-zinc-400">
+            <p className="text-xs font-light text-zinc-400 min-w-0 flex-1">
               Test <span className="text-[#d6c3a5]">Sarvam&apos;s latest TTS model</span> at{" "}
               <strong className="text-white">{sampleRate / 1000} kHz</strong> across 13 Indic/BFSI/tts-general-benchmark stress cases — tag errors &amp; export a structured Markdown report.
             </p>
             <button
               type="button"
               onClick={exportBetaReport}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#d6c3a5]/50 bg-[#d6c3a5]/15 px-3 py-1.5 text-[11px] text-[#f4ead8] hover:bg-[#d6c3a5]/25"
+              className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-[#d6c3a5]/50 bg-[#d6c3a5]/15 px-3 py-1.5 text-[11px] text-[#f4ead8] hover:bg-[#d6c3a5]/25"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               Export Beta Report
@@ -829,8 +860,8 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
               const tag = evalTags[item.id] ?? "clean_pass";
               return (
                 <div key={item.id} className="space-y-2 py-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
                       <span className="text-[10px] uppercase tracking-[0.14em] text-[#d6c3a5]">
                         {item.category} · {item.lang}
                       </span>
@@ -888,11 +919,11 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
       {/* MODULE 1: SCAM SHIELD */}
       {mode === "scam" && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <select
               value={scamScenario}
               onChange={(e) => setScamScenario(e.target.value)}
-              className="rounded-lg border border-white/15 bg-[#0c0c10] px-3 py-2 text-xs text-white focus:border-[#d6c3a5] focus:outline-none"
+              className="rounded-lg border border-white/15 bg-[#0c0c10] pl-3 pr-7 py-2 text-xs text-white focus:border-[#d6c3a5] focus:outline-none"
             >
               <option value="upi_collect">UPI Collect / Refund Trap</option>
               <option value="digital_arrest">Digital Arrest Threat</option>
@@ -907,7 +938,7 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
               <Play className="h-3.5 w-3.5" aria-hidden="true" />
               Start Practice Call
             </button>
-            <span className="ml-auto font-mono text-xs text-zinc-400">
+            <span className="font-mono text-xs text-zinc-400 sm:ml-auto">
               Safety Score: <strong className="text-white">{scamScore}/100</strong>
             </span>
           </div>
@@ -955,13 +986,13 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
                   onChange={(e) => setScamInput(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && sendScamTurn()}
                   placeholder="Apna jawab likho ya mic se bolo..."
-                  className="flex-1 rounded-lg border border-white/15 bg-[#0c0c10] px-3 py-2 text-xs text-white placeholder:text-zinc-600 focus:border-[#d6c3a5] focus:outline-none"
+                  className="flex-1 min-w-0 rounded-lg border border-white/15 bg-[#0c0c10] px-3 py-2 text-xs text-white placeholder:text-zinc-600 focus:border-[#d6c3a5] focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => toggleMic("scam", (t) => void sendScamTurn(t))}
                   title="Speak reply"
-                  className={`rounded-lg border px-3 py-2 text-xs transition ${
+                  className={`shrink-0 rounded-lg border px-3 py-2 text-xs transition ${
                     micTarget === "scam"
                       ? "border-rose-400/60 bg-rose-500/20 text-rose-200"
                       : "border-white/15 bg-white/[0.04] text-zinc-300 hover:text-white"
@@ -973,7 +1004,7 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
                   type="button"
                   onClick={() => sendScamTurn()}
                   disabled={scamBusy}
-                  className="rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-xs text-white hover:bg-white/15 disabled:opacity-50"
+                  className="shrink-0 rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-xs text-white hover:bg-white/15 disabled:opacity-50"
                 >
                   Reply
                 </button>
@@ -1002,6 +1033,33 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
               <span>Tone: <strong className="text-[#d6c3a5]">{scamDelivery.tone_label}</strong></span>
               <span>Composure: <strong className="text-white">{scamDelivery.composure_score}/100</strong></span>
               <span>Fillers: <strong className="text-white">{scamDelivery.filler_count}</strong></span>
+            </div>
+          )}
+
+          {scamCriteria.length > 0 && (
+            <div className="space-y-2 rounded-lg border border-white/10 bg-white/[0.02] p-4">
+              <div className="text-[10px] uppercase tracking-[0.16em] text-[#d6c3a5]">
+                Post-Call Evaluation Criteria
+              </div>
+              {scamCriteria.map((c) => (
+                <div key={c.id} className="flex items-start justify-between gap-3 border-t border-white/[0.06] pt-2 text-xs">
+                  <div className="min-w-0">
+                    <div className="text-zinc-200">{c.criterion}</div>
+                    <div className="text-[11px] font-light text-zinc-500">{c.rationale}</div>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded px-2 py-0.5 font-mono text-[10px] uppercase ${
+                      c.result === "success"
+                        ? "bg-emerald-500/15 text-emerald-300"
+                        : c.result === "failure"
+                        ? "bg-rose-500/15 text-rose-300"
+                        : "bg-zinc-500/20 text-zinc-400"
+                    }`}
+                  >
+                    {c.result}
+                  </span>
+                </div>
+              ))}
             </div>
           )}
 
@@ -1158,6 +1216,42 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
                       onChange={(e) => updateDramaLine(i, { text: e.target.value })}
                       className="w-full rounded border border-transparent bg-transparent px-1 py-0.5 text-sm font-light text-zinc-200 focus:border-white/15 focus:bg-white/[0.02] focus:outline-none"
                     />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {AUDIO_TAG_PILLS.map((tag) => {
+                        const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                        const hasTag = line.text.toLowerCase().includes(tag.toLowerCase());
+                        return (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => {
+                              const toggled = hasTag
+                                ? line.text.replace(new RegExp(`\\s*${escaped}\\s*`, "gi"), " ").replace(/\s+/g, " ").trim()
+                                : `${tag} ${line.text}`.trim();
+                              updateDramaLine(i, { text: toggled });
+                            }}
+                            aria-pressed={hasTag}
+                            className={`rounded border px-1.5 py-0.5 font-mono text-[9px] transition ${
+                              hasTag
+                                ? "border-[#d6c3a5]/60 bg-[#d6c3a5]/20 text-[#f4ead8]"
+                                : "border-white/10 bg-white/[0.03] text-zinc-400 hover:border-[#d6c3a5]/50 hover:text-[#f4ead8]"
+                            }`}
+                          >
+                            {tag}
+                          </button>
+                        );
+                      })}
+                      {(lineTakes[i] || []).map((take, ti) => (
+                        <button
+                          key={`${take.label}-${ti}`}
+                          type="button"
+                          onClick={() => playBlobAudio(take.blob)}
+                          className="rounded border border-[#d6c3a5]/40 bg-[#d6c3a5]/10 px-2 py-0.5 font-mono text-[9px] text-[#f4ead8] hover:bg-[#d6c3a5]/20"
+                        >
+                          {take.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1233,13 +1327,13 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
                 onChange={(e) => setArenaInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && sendArenaTurn()}
                 placeholder="Apna counter-argument likho ya mic se bolo..."
-                className="flex-1 rounded-lg border border-white/15 bg-[#0c0c10] px-3 py-2 text-xs text-white placeholder:text-zinc-600 focus:border-[#d6c3a5] focus:outline-none"
+                className="flex-1 min-w-0 rounded-lg border border-white/15 bg-[#0c0c10] px-3 py-2 text-xs text-white placeholder:text-zinc-600 focus:border-[#d6c3a5] focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => toggleMic("debate", (t) => void sendArenaTurn(t))}
                 title="Speak argument"
-                className={`rounded-lg border px-3 py-2 text-xs transition ${
+                className={`shrink-0 rounded-lg border px-3 py-2 text-xs transition ${
                   micTarget === "debate"
                     ? "border-rose-400/60 bg-rose-500/20 text-rose-200"
                     : "border-white/15 bg-white/[0.04] text-zinc-300 hover:text-white"
@@ -1251,7 +1345,7 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
                 type="button"
                 onClick={() => sendArenaTurn()}
                 disabled={arenaBusy}
-                className="rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-xs text-white hover:bg-white/15 disabled:opacity-50"
+                className="shrink-0 rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-xs text-white hover:bg-white/15 disabled:opacity-50"
               >
                 Respond
               </button>
@@ -1296,13 +1390,13 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
             <code className="text-zinc-200">/api/whatsapp/transcribe</code> (Saaras STT / Groq Whisper) and{" "}
             <code className="text-zinc-200">/api/whatsapp/voice-note</code>.
           </p>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <input
               value={waText}
               onChange={(e) => setWaText(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && simulateWhatsApp()}
               placeholder="Incoming WhatsApp voice note transcript..."
-              className="flex-1 rounded-lg border border-white/15 bg-[#0c0c10] px-3 py-2 text-xs text-white focus:border-[#d6c3a5] focus:outline-none"
+              className="flex-1 min-w-[200px] rounded-lg border border-white/15 bg-[#0c0c10] px-3 py-2 text-xs text-white focus:border-[#d6c3a5] focus:outline-none"
             />
             <button
               type="button"
@@ -1313,7 +1407,7 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
                 })
               }
               title="Record voice note"
-              className={`rounded-lg border px-3 py-2 text-xs transition ${
+              className={`shrink-0 rounded-lg border px-3 py-2 text-xs transition ${
                 micTarget === "whatsapp"
                   ? "border-rose-400/60 bg-rose-500/20 text-rose-200"
                   : "border-white/15 bg-white/[0.04] text-zinc-300 hover:text-white"
@@ -1325,7 +1419,7 @@ export function SarvamSuitePanel({ onSpeakToAvatar }: SarvamSuitePanelProps) {
               type="button"
               onClick={() => simulateWhatsApp()}
               disabled={waBusy}
-              className="rounded-lg border border-[#d6c3a5]/50 bg-[#d6c3a5]/15 px-4 py-2 text-xs font-medium text-[#f4ead8] hover:bg-[#d6c3a5]/25 disabled:opacity-50"
+              className="shrink-0 rounded-lg border border-[#d6c3a5]/50 bg-[#d6c3a5]/15 px-4 py-2 text-xs font-medium text-[#f4ead8] hover:bg-[#d6c3a5]/25 disabled:opacity-50"
             >
               Simulate Voice Note
             </button>
