@@ -1,11 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#f97316"/>
-      <stop offset="100%" stop-color="#d97706"/>
+    <linearGradient id="bg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#17171f" />
+      <stop offset="100%" stop-color="#050507" />
+    </linearGradient>
+    <linearGradient id="gold" x1="16" y1="14" x2="48" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f4ead8" />
+      <stop offset="55%" stop-color="#d6c3a5" />
+      <stop offset="100%" stop-color="#a8906e" />
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="#090a10"/>
-  <rect x="44" y="44" width="424" height="424" rx="92" fill="url(#g)"/>
-  <text x="256" y="328" font-size="250" font-weight="800" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif">₹</text>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bg)" stroke="#d6c3a5" stroke-opacity="0.45" stroke-width="2" />
+  <rect x="17" y="24" width="5.5" height="16" rx="2.75" fill="url(#gold)" opacity="0.82" />
+  <rect x="29.25" y="14" width="5.5" height="36" rx="2.75" fill="url(#gold)" />
+  <rect x="41.5" y="21" width="5.5" height="22" rx="2.75" fill="url(#gold)" opacity="0.88" />
 </svg>

@@ -14,6 +14,14 @@ import {
 } from "@/lib/avatar/avatarConfig";
 import type { VoiceStage } from "@/lib/types";
 
+// True 3D camera framing so avatars stay balanced and clear the bottom dock on Head / Upper / Mid / Full
+const CAMERA_VIEW_OPTS: Record<string, { cameraDistance: number; cameraY: number }> = {
+  head: { cameraDistance: 1.4, cameraY: 0.22 },
+  upper: { cameraDistance: 1.7, cameraY: 0.20 },
+  mid: { cameraDistance: 2.5, cameraY: 0.14 },
+  full: { cameraDistance: 5.5, cameraY: 0.10 },
+};
+
 export interface AvatarReactionCue {
   id: number;
   gesture?: string;
@@ -98,7 +106,7 @@ export function Avatar3DStage({
         if (seq !== loadSeqRef.current) return;
         loadedPersonaRef.current = persona.id;
         setMood(persona.config.avatarMood || "happy");
-        head.setView(viewModeRef.current);
+        head.setView(viewModeRef.current, CAMERA_VIEW_OPTS[viewModeRef.current]);
         head.playGesture("namaste", 2.4);
         setStatusCue("READY");
         if (hasSwitchedRef.current) {
@@ -141,17 +149,19 @@ export function Avatar3DStage({
           lipsyncLang: "en",
           lipsyncModules: ["en"],
           cameraView: "upper",
+          cameraDistance: CAMERA_VIEW_OPTS.upper.cameraDistance,
+          cameraY: CAMERA_VIEW_OPTS.upper.cameraY,
           avatarMood: "happy",
           modelFPS: 30,
-          modelPixelRatio: Math.min(window.devicePixelRatio || 1, 2),
-          lightAmbientIntensity: 2.2,
-          lightDirectIntensity: 28,
+          modelPixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
+          lightAmbientIntensity: 1.5,
+          lightDirectIntensity: 14,
           avatarIdleEyeContact: 0.4,
           avatarSpeakingEyeContact: 0.75,
         });
         instance = created;
         headRef.current = created;
-        await loadSelectedAvatar(created, AVATAR_PERSONAS[0]);
+        await loadSelectedAvatar(created, activePersona);
         if (!disposed && prefersReducedMotion) {
           created.stop();
           setIsPausedMotion(true);
@@ -194,7 +204,7 @@ export function Avatar3DStage({
     const head = headRef.current;
     if (!head || loading) return;
     try {
-      head.setView(viewMode);
+      head.setView(viewMode, CAMERA_VIEW_OPTS[viewMode]);
     } catch {
       // Ignore view transition while model swaps
     }
@@ -297,6 +307,11 @@ export function Avatar3DStage({
       setIsPausedMotion(false);
     }
     setStatusCue(item.label.toUpperCase());
+    // Auto-pull back to Full camera on full-body poses/animations (Walk / Dance) so head & feet never clip
+    if (item.id === "dance" || item.id === "walking") {
+      setViewMode("full");
+      head.setView("full", CAMERA_VIEW_OPTS.full);
+    }
     try {
       if (item.kind === "anim") {
         await head.playAnimation(item.target, null, 8);
@@ -339,9 +354,9 @@ export function Avatar3DStage({
       />
 
       {/* Quiet Corner Stage HUD (below global header bar) */}
-      <div className="pointer-events-none absolute inset-x-5 top-[72px] z-20 flex items-start justify-between gap-2 sm:inset-x-8 sm:top-[82px]">
-        <div className="pointer-events-auto flex flex-col items-start gap-1.5">
-          <div className="flex items-center gap-2">
+      <div className="pointer-events-none absolute inset-x-3 top-[64px] z-20 flex flex-wrap items-start justify-between gap-2 sm:inset-x-8 sm:top-[82px]">
+        <div className="pointer-events-auto flex flex-col items-start gap-1">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <label htmlFor={characterSelectId} className="sr-only">
               Switch 3D avatar persona
             </label>
@@ -350,7 +365,7 @@ export function Avatar3DStage({
               name="avatar_persona"
               value={personaId}
               onChange={(e) => setPersonaId(e.target.value)}
-              className="hud-avatar-select rounded-full border border-white/15 bg-black/45 px-3.5 py-1.5 text-[11px] uppercase tracking-[0.2em] text-white backdrop-blur-xl transition hover:border-[#d6c3a5]/60 focus:outline-none"
+              className="hud-avatar-select rounded-full border border-white/15 bg-black/45 px-2.5 py-1 text-[10px] uppercase tracking-[0.14em] text-white backdrop-blur-xl transition hover:border-[#d6c3a5]/60 focus:outline-none sm:px-3.5 sm:py-1.5 sm:text-[11px] sm:tracking-[0.2em]"
             >
               {AVATAR_PERSONAS.map((p) => (
                 <option key={p.id} value={p.id} className="bg-[#0e0e12] text-white">
@@ -365,10 +380,10 @@ export function Avatar3DStage({
                 onClick={() => onHearCharacter(activePersona.id)}
                 title={`Hear ${activePersona.label} (${activePersona.voice.voiceLabel})`}
                 aria-label={`Hear ${activePersona.label} character voice`}
-                className="ghost-pill inline-flex items-center gap-1.5 bg-black/45 px-3 py-1.5 text-[10px] font-light uppercase tracking-[0.2em] backdrop-blur-xl"
+                className="ghost-pill inline-flex items-center gap-1.5 bg-black/45 px-2.5 py-1 text-[10px] font-light uppercase tracking-[0.16em] backdrop-blur-xl sm:px-3 sm:py-1.5 sm:tracking-[0.2em]"
               >
                 <Volume2 className="h-3 w-3 text-[#d6c3a5]" aria-hidden="true" />
-                <span>{activePersona.voice.voiceLabel.split(" ")[0]}</span>
+                <span className="hidden sm:inline">{activePersona.voice.voiceLabel.split(" ")[0]}</span>
               </button>
             )}
           </div>
@@ -379,21 +394,21 @@ export function Avatar3DStage({
           )}
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-2">
+        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={handleToggleMotion}
-            className="ghost-pill inline-flex items-center gap-1.5 bg-black/45 px-3 py-1.5 text-[10px] font-light uppercase tracking-[0.22em] backdrop-blur-xl"
+            className="ghost-pill inline-flex items-center gap-1.5 bg-black/45 px-2.5 py-1 text-[10px] font-light uppercase tracking-[0.16em] backdrop-blur-xl sm:px-3 sm:py-1.5 sm:tracking-[0.22em]"
           >
             {isPausedMotion ? (
               <>
                 <Play className="h-3 w-3 text-[#d6c3a5]" aria-hidden="true" />
-                <span>Play</span>
+                <span className="hidden sm:inline">Play</span>
               </>
             ) : (
               <>
                 <Pause className="h-3 w-3 text-[#d6c3a5]" aria-hidden="true" />
-                <span>Pause</span>
+                <span className="hidden sm:inline">Pause</span>
               </>
             )}
           </button>
@@ -401,7 +416,7 @@ export function Avatar3DStage({
           <button
             type="button"
             {...({ popovertarget: studioPopoverId } as Record<string, string>)}
-            className="ghost-pill inline-flex items-center gap-1.5 bg-black/45 px-3.5 py-1.5 text-[10px] font-light uppercase tracking-[0.22em] backdrop-blur-xl"
+            className="ghost-pill inline-flex items-center gap-1.5 bg-black/45 px-2.5 py-1 text-[10px] font-light uppercase tracking-[0.16em] backdrop-blur-xl sm:px-3.5 sm:py-1.5 sm:tracking-[0.22em]"
           >
             <SlidersHorizontal className="h-3 w-3 text-[#d6c3a5]" aria-hidden="true" />
             <span>Studio</span>
@@ -478,9 +493,10 @@ export function Avatar3DStage({
                       key={g.id}
                       type="button"
                       onClick={() => triggerGesture(g.id, g.label)}
-                      className="rounded-full border border-white/15 px-2.5 py-1 text-[11px] text-zinc-200 hover:border-[#d6c3a5]"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-2.5 py-1 text-[11px] text-zinc-200 hover:border-[#d6c3a5]"
                     >
-                      {g.emoji} {g.label}
+                      <span>{g.emoji}</span>
+                      <span>{g.label}</span>
                     </button>
                   ))}
                 </div>

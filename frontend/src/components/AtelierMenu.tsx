@@ -7,7 +7,10 @@ import type { AppTab } from "@/components/BentoTabs";
 
 export type SarvamSuiteMode =
   | "eval"
+  | "studio"
   | "scam"
+  | "translate"
+  | "payouts"
   | "drama"
   | "debate"
   | "whatsapp"
@@ -44,6 +47,15 @@ interface SarvamModuleMeta {
 
 const SARVAM_MODULES: SarvamModuleMeta[] = [
   {
+    id: "studio",
+    label: "Voice Studio",
+    eyebrow: "Creator Playground · 9 Real Voices",
+    title: "Voice Studio",
+    description:
+      "Direct all 9 distinct voices across 10 Indian languages with [Audio Tags], speed slider, clickable waveform player, and .WAV export.",
+    cta: "Open Voice Studio",
+  },
+  {
     id: "scam",
     label: "Scam Shield",
     eyebrow: "Voice Safety Trainer",
@@ -60,6 +72,24 @@ const SARVAM_MODULES: SarvamModuleMeta[] = [
     description:
       "Benchmark Sarvam's latest TTS model at 8 kHz phone vs 24 kHz studio across Indic scripts, INR, and messy edge cases.",
     cta: "Open Eval Lab",
+  },
+  {
+    id: "translate",
+    label: "Bharat Bridge",
+    eyebrow: "Sarvam Translate + Speak",
+    title: "Bharat Bridge",
+    description:
+      "Speak in Hindi or Hinglish, translate via Sarvam mayura:v1 into 10+ Indian languages, and reply aloud via the 3D Avatar.",
+    cta: "Open Bharat Bridge",
+  },
+  {
+    id: "payouts",
+    label: "Payout Sync",
+    eyebrow: "Swiggy · Zomato · Amazon · Razorpay",
+    title: "Payout Sync",
+    description:
+      "Reconcile settlement CSVs or webhooks from 8 Indian platforms, flag commission overcharges, and post net payouts straight to SQLite.",
+    cta: "Open Payout Sync",
   },
   {
     id: "roz",
@@ -319,12 +349,12 @@ export function AtelierMenu({
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: 22 }}
                     transition={{ duration: 0.36, ease: LUXURY_EASE }}
-                    className="flex flex-col items-end space-y-4"
+                    className="flex flex-col items-end space-y-2.5"
                   >
                     <button
                       type="button"
                       onClick={() => setLevel("root")}
-                      className="mb-6 inline-flex items-center gap-2.5 text-[13px] font-medium uppercase tracking-[0.16em] text-white/65 transition-opacity duration-300 hover:text-white hover:opacity-100"
+                      className="mb-3 inline-flex items-center gap-2.5 text-[12px] font-medium uppercase tracking-[0.16em] text-white/65 transition-opacity duration-300 hover:text-white hover:opacity-100"
                     >
                       <ArrowLeft className="h-3.5 w-3.5 text-[#d6c3a5]" aria-hidden="true" />
                       <span>Sarvam Suite</span>
@@ -361,7 +391,7 @@ export function AtelierMenu({
                         onOpenTab("sarvam");
                         onClose();
                       }}
-                      className="mt-8 pt-6 text-right text-[13px] font-medium uppercase tracking-[0.16em] text-[#d6c3a5] opacity-70 transition-opacity duration-300 hover:opacity-100"
+                      className="mt-4 pt-4 text-right text-[12px] font-medium uppercase tracking-[0.16em] text-[#d6c3a5] opacity-70 transition-opacity duration-300 hover:opacity-100"
                     >
                       Open Full Suite
                     </button>
@@ -427,7 +457,7 @@ export function AtelierMenu({
                       }}
                       className={linkClass(false)}
                     >
-                      <span>Shop &amp; UPI</span>
+                      <span>Business &amp; UPI</span>
                       <Settings className="h-3.5 w-3.5 text-[#d6c3a5]" aria-hidden="true" />
                     </button>
 

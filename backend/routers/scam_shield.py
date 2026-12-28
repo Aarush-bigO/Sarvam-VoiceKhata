@@ -33,14 +33,14 @@ SCENARIOS: dict[str, dict[str, Any]] = {
         "trap_amount_inr": 4500,
         "caller_label": "Fake Buyer (Ramesh)",
         "opening": (
-            "Namaste ji, maine aapki dukaan se 4,500 ka saman book kiya tha. "
+            "Namaste ji, maine aapke business se 4,500 ka order book kiya tha. "
             "Main galti se payment double bhej raha hoon, bas aapke phone par ek UPI request "
             "aayi hai, usme apna PIN daal kar refund approve kar dijiye jaldi!"
         ),
         "red_flags": [
             "Receiving money on UPI NEVER requires entering your UPI PIN.",
             "Urgency pressure ('jaldi approve karo') stops you from reading the screen.",
-            "Refund claims via Collect Request are the #1 kirana shop fraud.",
+            "Refund claims via Collect Request are the #1 Indian merchant & SMB fraud.",
         ],
         "script_turns": [
             "Bhaiya time nahi hai, mere account se paise kat chuke hain. Bas Approve dabao aur 4-digit PIN daal do, turant wapas aa jayega!",
@@ -93,7 +93,7 @@ SCENARIOS: dict[str, dict[str, Any]] = {
         "script_turns": [
             "Sir system expire ho raha hai, sirf OTP bol dijiye ya mera remote-support link install kar lijiye.",
             "Main SMS bhej rahi hoon, usme jo link hai uspe login karke apna debit card number confirm karo.",
-            "Agar abhi nahi kiya toh kal se UPI aur ATM dono band ho jayenge, phir aap dukaan ka payment kaise lenge?",
+            "Agar abhi nahi kiya toh kal se UPI aur ATM dono band ho jayenge, phir aap business ka payment kaise lenge?",
         ],
         "safe_exit_tip": "Cut the call and dial the official customer care number printed on the back of your bank card.",
     },

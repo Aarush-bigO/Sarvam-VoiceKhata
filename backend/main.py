@@ -93,8 +93,12 @@ from routers.whatsapp import router as whatsapp_router
 from routers.roz_care import router as roz_care_router
 from routers.agent_handshake import router as agent_handshake_router
 from routers.beta_eval import router as beta_eval_router
+from routers.translate_bridge import router as translate_bridge_router
+from routers.platform_sync import router as platform_sync_router
+from routers.voice_studio import router as voice_studio_router
 from kokoro_tts import get_kokoro, synthesize_kokoro_studio_wav
 from sarvam_llm import get_llm_status
+from sarvam_translate import get_translate_status
 from sarvam_tts import get_sarvam_status, synthesize_sarvam_tts
 
 
@@ -509,6 +513,9 @@ app.include_router(whatsapp_router)
 app.include_router(roz_care_router)
 app.include_router(agent_handshake_router)
 app.include_router(beta_eval_router)
+app.include_router(translate_bridge_router)
+app.include_router(platform_sync_router)
+app.include_router(voice_studio_router)
 
 
 # ── Pydantic Models ──────────────────────────────────────────────────
@@ -532,6 +539,10 @@ PERSONA_TTS_PROFILES: dict[str, dict[str, str]] = {
     "Kabir": {"neural": "hi-IN-MadhurNeural", "neural_rate": "-4%", "neural_volume": "-18%", "voice": "Rishi", "rate": "172"},
     "Meera": {"neural": "en-IN-NeerjaNeural", "neural_rate": "-2%", "neural_volume": "+12%", "voice": "Vani", "rate": "184"},
     "Kalpana": {"neural": "en-US-JennyNeural", "neural_rate": "-4%", "neural_volume": "+8%", "voice": "Samantha", "rate": "176"},
+    "Scammer": {"neural": "hi-IN-MadhurNeural", "neural_rate": "+6%", "neural_volume": "+4%", "voice": "Rishi", "rate": "192"},
+    "Coach": {"neural": "hi-IN-SwaraNeural", "neural_rate": "-5%", "neural_volume": "+14%", "voice": "Lekha", "rate": "174"},
+    "Narrator": {"neural": "hi-IN-MadhurNeural", "neural_rate": "-8%", "neural_volume": "+0%", "voice": "Rishi", "rate": "165"},
+    "Debater": {"neural": "hi-IN-MadhurNeural", "neural_rate": "+2%", "neural_volume": "+6%", "voice": "Rishi", "rate": "188"},
 }
 _TTS_CACHE: OrderedDict[tuple[str, str], tuple[bytes, str, str]] = OrderedDict()
 _TTS_CACHE_MAX = 64
@@ -999,13 +1010,19 @@ def health(db: Session = Depends(get_db)):
     except Exception as exc:
         return JSONResponse(status_code=503, content={"status": "unhealthy", "detail": str(exc)})
     has_groq = bool(os.getenv("GROQ_API_KEY", "").strip())
+    has_sarvam = bool(os.getenv("SARVAM_API_KEY", "").strip())
     return {
         "status": "healthy",
         "service": "VoiceKhata",
         "groq_configured": has_groq,
         "sarvam_tts": get_sarvam_status(),
+        "sarvam_translate": get_translate_status(),
         "llm": get_llm_status(),
-        "mode": "Groq LLM + Hinglish NLU" if has_groq else "Zero-Key Local Hinglish NLU",
+        "mode": (
+            "Sarvam AI Live"
+            if has_sarvam
+            else ("Groq LLM + Hinglish NLU" if has_groq else "Zero-Key Local Hinglish NLU")
+        ),
         "enterprise_kb_records": massive_kb.total_count(),
         "providers": get_provider_matrix(),
     }

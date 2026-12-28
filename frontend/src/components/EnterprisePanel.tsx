@@ -132,7 +132,7 @@ export function EnterprisePanel({ syncVersion = 0 }: EnterprisePanelProps) {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search SKUs, Mandi rates, UPI errors (U30), HSN, or cyber scams..."
+            placeholder="Search SKUs, rates, platforms, UPI errors (U30), HSN, or cyber scams..."
             className="w-full bg-transparent text-xs font-light tracking-wide text-white placeholder-zinc-600 focus:outline-none"
           />
           <button
@@ -279,12 +279,12 @@ export function EnterprisePanel({ syncVersion = 0 }: EnterprisePanelProps) {
         )}
       </div>
 
-      {/* APMC Mandi Benchmark Rates & Kirana FEFO Stock Pulse */}
+      {/* Market Benchmark Rates & Inventory FEFO Stock Pulse */}
       {stats && (stats.mandi_rates?.length > 0 || stats.sku_alerts?.length > 0) && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4">
             <div className="mb-2 text-[10px] uppercase tracking-[0.22em] text-[#d6c3a5]">
-              APMC Mandi Benchmarks
+              Market Price Benchmarks
             </div>
             <div className="space-y-2">
               {stats.mandi_rates.slice(0, 3).map((m) => (
@@ -300,7 +300,7 @@ export function EnterprisePanel({ syncVersion = 0 }: EnterprisePanelProps) {
 
           <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4">
             <div className="mb-2 text-[10px] uppercase tracking-[0.22em] text-[#d6c3a5]">
-              Kirana FEFO SKUs
+              Inventory &amp; FEFO Alerts
             </div>
             <div className="space-y-2">
               {stats.sku_alerts.slice(0, 3).map((s) => (

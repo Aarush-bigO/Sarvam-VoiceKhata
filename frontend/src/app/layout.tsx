@@ -2,9 +2,9 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "VOICEKHATA — Bespoke Voice Ledger & Autonomous CFO",
+  title: "VOICEKHATA — Expressive Voice OS for Bharat",
   description:
-    "Minimalist multilingual voice bookkeeping, UPI udhaar recovery, GSTR-3B autopilot, and 3D avatar studio.",
+    "Speak anything in any Indian language. Powered by Sarvam AI — Voice Studio, Live Interpreter, Payout Sync, Scam Shield, live world answers & 3D avatar studio.",
   icons: {
     icon: "/icons/icon.svg",
   },

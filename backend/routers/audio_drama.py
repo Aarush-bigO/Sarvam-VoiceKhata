@@ -39,13 +39,13 @@ AMBIENCE_PRESETS = [
 
 STORY_TEMPLATES: dict[str, dict[str, Any]] = {
     "khata_recap": {
-        "title": "Aaj Ki Dukaan — Evening Khata Show",
+        "title": "Aaj Ka Business — Evening Wrap",
         "ambience": "rain",
         "lines": [
-            {"speaker": "Narrator", "emotion": "warm", "text": "Baarish ki halki boondein aur shaam ki garma-garam chai... aaiye sunte hain aaj ke khata ka nichod."},
-            {"speaker": "Riya", "emotion": "excited", "text": "Aaj dukaan par bikri zabardast rahi! Cash aur UPI dono ne milkar badhiya momentum diya."},
-            {"speaker": "Kabir", "emotion": "calm", "text": "Bilkul, bas teen purane udhaar customers ko kal subah polite WhatsApp reminder bhej dete hain."},
-            {"speaker": "Riya", "emotion": "smile", "text": "Done! Aur haan, GST ready entry lock hai — ab shaanti se dukaan band karte hain."},
+            {"speaker": "Narrator", "emotion": "warm", "text": "Baarish ki halki boondein aur shaam ki garma-garam chai... aaiye sunte hain aaj ke business ka nichod."},
+            {"speaker": "Riya", "emotion": "excited", "text": "Aaj sales zabardast rahi! Cash, UPI aur online payouts teeno ne milkar badhiya momentum diya."},
+            {"speaker": "Kabir", "emotion": "calm", "text": "Bilkul, bas teen pending invoices ko kal subah polite WhatsApp reminder bhej dete hain."},
+            {"speaker": "Riya", "emotion": "smile", "text": "Done! Aur haan, GST ready entry lock hai — ab shaanti se closing karte hain."},
         ],
     },
     "financial_story": {

@@ -11,6 +11,7 @@ import time
 import httpx
 from typing import Literal, Optional
 from pydantic import BaseModel, Field
+from sarvam_llm import sarvam_chat_completion
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
 GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
@@ -607,13 +608,14 @@ def _sanitize_parsed(raw_dict: dict, raw_text: str) -> dict:
 
 
 async def llm_parse(text: str) -> dict:
-    """Use Groq Llama-3.3-70b if GROQ_API_KEY is present, else deterministic Hinglish NLU."""
+    """Use Sarvam Chat LLM (sarvam-105b-conversations) first, Groq fallback, else deterministic Hinglish NLU."""
     text = sanitize_voice_input(text)
-    if not GROQ_API_KEY:
+    sarvam_key = os.getenv("SARVAM_API_KEY", "").strip()
+    if not sarvam_key and not GROQ_API_KEY:
         return _sanitize_parsed(fallback_parse(text), text)
 
     t0 = time.perf_counter()
-    system_prompt = """You are the voice NLU brain for VoiceKhata (Indian Kirana/SMB CFO).
+    system_prompt = """You are the voice NLU brain for VoiceKhata (India's AI OS for retail, medical, cafe, clinic & B2B).
 Extract structured JSON from Hindi/English/Hinglish voice input.
 Return ONLY valid JSON:
 {
@@ -628,6 +630,27 @@ Return ONLY valid JSON:
   "gst_rate": 0 | 5 | 12 | 18,
   "confidence": 0.0 to 1.0
 }"""
+
+    if sarvam_key:
+        raw_sarvam = await sarvam_chat_completion(
+            [{"role": "system", "content": system_prompt}, {"role": "user", "content": text}],
+            session_id="vk-nlu",
+            temperature=0.1,
+            max_tokens=300,
+            json_mode=True,
+            timeout_s=6.0,
+        )
+        if raw_sarvam:
+            try:
+                parsed = json.loads(raw_sarvam)
+                parsed["engine"] = "Sarvam Chat LLM"
+                parsed["latency_ms"] = int((time.perf_counter() - t0) * 1000)
+                return _sanitize_parsed(parsed, text)
+            except Exception:
+                pass
+
+    if not GROQ_API_KEY:
+        return _sanitize_parsed(fallback_parse(text), text)
 
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:

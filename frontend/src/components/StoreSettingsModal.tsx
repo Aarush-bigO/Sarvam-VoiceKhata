@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Save, X } from "lucide-react";
 import type { StoreSettings } from "@/lib/types";
 import { fetchSettings, updateSettings } from "@/lib/api";
+import { BUSINESS_PROFILES, BUSINESS_PROFILE_STORAGE_KEY } from "@/lib/businessProfiles";
 
 interface StoreSettingsModalProps {
   open: boolean;
@@ -136,13 +137,13 @@ export function StoreSettingsModal({ open, onClose, onSaved }: StoreSettingsModa
       <div className="p-6">
         <div className="flex items-center justify-between border-b border-white/10 pb-4">
           <h1 id="settings-title" className="text-xs font-light uppercase tracking-[0.25em] text-white">
-            Store &amp; UPI Settings
+            Business &amp; UPI Settings
           </h1>
           <form method="dialog">
             <button
               type="submit"
               autoFocus
-              aria-label="Close shop settings dialog"
+              aria-label="Close business settings dialog"
               className="rounded-full border border-white/15 p-1.5 text-zinc-400 hover:border-white hover:text-white"
             >
               <X className="h-4 w-4" aria-hidden="true" />
@@ -161,8 +162,36 @@ export function StoreSettingsModal({ open, onClose, onSaved }: StoreSettingsModa
           )}
 
           <div>
+            <div className="mb-1.5 text-[10px] uppercase tracking-[0.2em] text-zinc-400">
+              Quick Business Preset
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {BUSINESS_PROFILES.map((bp) => (
+                <button
+                  key={bp.id}
+                  type="button"
+                  onClick={() => {
+                    setForm((f) => ({
+                      ...f,
+                      shop_name: bp.sampleName,
+                      upi_vpa: bp.sampleUpi,
+                    }));
+                    if (typeof window !== "undefined") {
+                      window.localStorage.setItem(BUSINESS_PROFILE_STORAGE_KEY, bp.id);
+                      window.dispatchEvent(new CustomEvent("voicekhata:profile", { detail: bp.id }));
+                    }
+                  }}
+                  className="ghost-pill px-2.5 py-1 text-[10px] uppercase tracking-[0.14em] text-zinc-300 hover:border-[#d6c3a5]/60 hover:text-[#f4ead8]"
+                >
+                  {bp.shortLabel}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
             <label htmlFor="settings-shop-name" className="mb-1.5 block text-[10px] uppercase tracking-[0.2em] text-zinc-400">
-              Shop Name
+              Business / Shop Name
             </label>
             <input
               id="settings-shop-name"
@@ -172,7 +201,7 @@ export function StoreSettingsModal({ open, onClose, onSaved }: StoreSettingsModa
               disabled={loading || saving}
               value={form.shop_name}
               onChange={(e) => setForm((f) => ({ ...f, shop_name: e.target.value }))}
-              placeholder="Sunita Kirana & Textiles"
+              placeholder="Any retail, medical, cafe, clinic, or B2B desk"
               className="w-full border-b border-white/20 bg-transparent px-1 py-2 text-sm font-light text-white placeholder:text-zinc-600 focus:border-[#d6c3a5] focus:outline-none disabled:opacity-50"
             />
           </div>

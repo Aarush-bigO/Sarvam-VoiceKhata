@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api/agent-handshake", tags=["Agent Sync"])
 
 
 class HandshakeReq(BaseModel):
-    buyer_shop: str = Field(default="Sunita Kirana", min_length=1, max_length=60)
+    buyer_shop: str = Field(default="Asha Retail & Co.", min_length=1, max_length=60)
     supplier_shop: str = Field(default="Gupta Wholesale", min_length=1, max_length=60)
     item: str = Field(default="25kg Basmati Chawal + 10L Tel", min_length=1, max_length=80)
     amount_inr: float = Field(default=4850.0, gt=0, le=1000000)

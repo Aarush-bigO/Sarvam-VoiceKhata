@@ -53,7 +53,7 @@ PERSONA_SARVAM_MAP: dict[str, dict[str, Any]] = {
     "Kabir": {"speaker": "arvind", "pace": 0.96, "pitch": -0.05, "loudness": 1.3},
     "Meera": {"speaker": "maitreyi", "pace": 0.98, "pitch": 0.0, "loudness": 1.2},
     "Kalpana": {"speaker": "amartya", "pace": 0.94, "pitch": -0.03, "loudness": 1.25},
-    "Scammer": {"speaker": "arvind", "pace": 1.12, "pitch": -0.08, "loudness": 1.35},
+    "Scammer": {"speaker": "arvind", "pace": 1.03, "pitch": -0.08, "loudness": 1.35},
     "Coach": {"speaker": "meera", "pace": 0.95, "pitch": 0.0, "loudness": 1.25},
     "Narrator": {"speaker": "amartya", "pace": 0.92, "pitch": -0.04, "loudness": 1.25},
     "Debater": {"speaker": "arvind", "pace": 1.04, "pitch": 0.0, "loudness": 1.3},
@@ -65,6 +65,41 @@ _MULTI_SPACE_RE = re.compile(r"\s+")
 _MD_RE = re.compile(r"[*_`#~]+")
 _NOISE_TRANSCRIPT_RE = re.compile(r"^\s*(\(no speech detected\)|\[silence\]|\[inaudible\]|\.\.\.|—|-)\s*$", re.I)
 _AUDIO_TAG_RE = re.compile(r"\[(warm|excited|whispers|pause|laughs|sighs|calm|serious)\]", re.I)
+
+# Dynamic self-healing caches (populated strictly from API 400 responses — zero hardcoded preview names)
+_TEXT_FIELD_OVERRIDE: dict[str, str] = {}
+_CONVERSATIONAL_MODE_CACHE: set[str] = set()
+# Unique persona-matched conversational speaker IDs (4 distinct females + 1 Kabir male + 4 suite roles)
+PERSONA_CONVERSATIONAL_MAP: dict[str, str] = {
+    "Riya": "sanchita_hi_assistant",
+    "Chetana": "ishita_enhi_companion",
+    "Kabir": "kabir_hi_conversational",
+    "Meera": "shreya_hi_conversational",
+    "Kalpana": "shalini_hi_companion",
+    "Scammer": "tarun_hi_sales",
+    "Coach": "roopa_hi_conversational",
+    "Narrator": "ratan_hi_latenight_warm",
+    "Debater": "aditya_hi_sales",
+}
+_CONVERSATIONAL_SPEAKER_FALLBACK: dict[str, str] = {
+    "meera": "sanchita_hi_assistant",
+    "pavithra": "ishita_enhi_companion",
+    "maitreyi": "shreya_hi_conversational",
+    "arvind": "kabir_hi_conversational",
+    "amartya": "shalini_hi_companion",
+}
+_LANG_SPEAKER_FALLBACK: dict[str, str] = {
+    "hi-IN": "sanchita_hi_assistant",
+    "en-IN": "ishita_enhi_companion",
+    "bn-IN": "roopa_bn_conversational",
+    "gu-IN": "pooja_gu_conversational",
+    "kn-IN": "chaitra_kn_conversation",
+    "mr-IN": "ishita_mr_conversational",
+    "pa-IN": "anand_pa_conversation",
+    "ta-IN": "gokul_ta_narration",
+    "te-IN": "kavitha_te_conversation",
+    "od-IN": "kavya_hi_conversational",
+}
 
 
 def _extract_audio_tag_controls(text: str) -> tuple[str, Optional[float]]:
@@ -89,7 +124,7 @@ def _extract_audio_tag_controls(text: str) -> tuple[str, Optional[float]]:
     return _MULTI_SPACE_RE.sub(" ", stripped).strip(), pace_override
 
 # Bounded LRU cache for instant sub-10ms repeat phrases
-_SARVAM_CACHE: OrderedDict[tuple[str, str, str, float], tuple[bytes, str]] = OrderedDict()
+_SARVAM_CACHE: OrderedDict[tuple[str, str, str, str, float], tuple[bytes, str]] = OrderedDict()
 _SARVAM_CACHE_MAX = 64
 
 # Real measured telemetry (starts at 0 — never fabricated)
@@ -155,12 +190,23 @@ def get_sarvam_status() -> dict[str, Any]:
 
 
 def _clean_text_for_tts(text: str) -> str:
-    """Normalize messy Hinglish, currency, acronyms, markdown, and URLs before synthesis."""
+    """Normalize messy Hinglish, currency, business codes, acronyms, markdown, and URLs before synthesis."""
     if not text or _NOISE_TRANSCRIPT_RE.match(text):
         return ""
     cleaned = _URL_RE.sub(" ", text)
+    # Turn "#204" into "number 204" BEFORE stripping markdown "#" so TTS never says "hashtag 204"
+    cleaned = re.sub(r"(?<!\w)#(\d+)\b", r"number \1", cleaned)
     cleaned = _MD_RE.sub("", cleaned)
     cleaned = cleaned.replace("₹", "rupaye ")
+    # Read HSN codes digit-by-digit ("HSN 1006" -> "HSN 1 0 0 6") instead of "ek hazaar che"
+    cleaned = re.sub(
+        r"\b(HSN|SAC)\s*(\d{4,8})\b",
+        lambda m: f"{m.group(1)} {' '.join(m.group(2))}",
+        cleaned,
+        flags=re.I,
+    )
+    # Smooth hyphenated GST return labels ("GSTR-3B" -> "GSTR 3B") to avoid awkward mid-token pauses
+    cleaned = re.sub(r"\bGSTR[-\s]?(\d[A-Z]?)\b", r"GSTR \1", cleaned, flags=re.I)
     cleaned = re.sub(r"\bUPI\b", "U P I", cleaned)
     cleaned = re.sub(r"\bOTP\b", "O T P", cleaned)
     cleaned = re.sub(r"\bKYC\b", "K Y C", cleaned)
@@ -255,6 +301,29 @@ def _concat_wav_chunks(wav_chunks: list[bytes]) -> bytes:
         return wav_chunks[0]
 
 
+def _resolve_conversational_speaker(
+    current_speaker: str, lang_code: str, error_body: str = "", persona_id: str = ""
+) -> str:
+    """Upgrade legacy speaker names cleanly to unique persona- and language-matched voices."""
+    # Prefer native regional voice when speaking non-Hindi/non-English languages
+    if lang_code not in ("hi-IN", "en-IN") and lang_code in _LANG_SPEAKER_FALLBACK:
+        reg = _LANG_SPEAKER_FALLBACK[lang_code]
+        if not error_body or reg in error_body:
+            return reg
+    # Prefer unique per-persona voice (gives all 5 avatars distinct voices!)
+    if persona_id and persona_id in PERSONA_CONVERSATIONAL_MAP:
+        pv = PERSONA_CONVERSATIONAL_MAP[persona_id]
+        if not error_body or pv in error_body:
+            return pv
+    mapped = _CONVERSATIONAL_SPEAKER_FALLBACK.get(current_speaker.lower())
+    if mapped and (not error_body or mapped in error_body):
+        return mapped
+    match = re.search(r"([a-z]+_[a-z]{2}_(?:conversational|conversation|assistant|companion|narration|sales))", error_body)
+    if match:
+        return match.group(1)
+    return mapped or _LANG_SPEAKER_FALLBACK.get(lang_code, "sanchita_hi_assistant")
+
+
 async def synthesize_sarvam_tts(
     text: str,
     persona_id: str = "Riya",
@@ -266,9 +335,9 @@ async def synthesize_sarvam_tts(
     loudness: Optional[float] = None,
     dict_id: Optional[str] = None,
     sample_rate: int = 24000,
-    timeout_s: float = 12.0,
+    timeout_s: float = 90.0,
 ) -> Optional[tuple[bytes, str]]:
-    """Call Sarvam's latest TTS model with retry, cache, chunking, 402 tracking, and latency telemetry."""
+    """Call Sarvam's latest TTS model with retry, cache, chunking, 402 tracking, schema self-heal, and latency telemetry."""
     t0 = time.perf_counter()
     _TTS_METRICS["requests"] += 1
 
@@ -290,11 +359,17 @@ async def synthesize_sarvam_tts(
         return None
 
     profile = PERSONA_SARVAM_MAP.get(persona_id, PERSONA_SARVAM_MAP["Riya"])
-    chosen_speaker = (speaker or os.getenv("SARVAM_DEFAULT_SPEAKER", "") or profile["speaker"]).strip()
+    default_env_speaker = os.getenv("SARVAM_DEFAULT_SPEAKER", "").strip()
+    # Don't let legacy global default speaker force all 5 avatars onto the exact same voice
+    chosen_speaker = (
+        speaker
+        or profile["speaker"]
+        or default_env_speaker
+    ).strip()
     target_lang = _infer_language_code(cleaned, language_code)
     chosen_pace = float(pace if pace is not None else (tag_pace if tag_pace is not None else profile["pace"]))
 
-    cache_key = (cleaned, chosen_speaker, target_lang, chosen_pace)
+    cache_key = (cleaned, persona_id, chosen_speaker, target_lang, chosen_pace)
     if sample_rate == 24000 and not dict_id and cache_key in _SARVAM_CACHE:
         _SARVAM_CACHE.move_to_end(cache_key)
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
@@ -314,34 +389,44 @@ async def synthesize_sarvam_tts(
 
     chunks = _chunk_by_sentence(cleaned, max_chars=450)
     wav_parts: list[bytes] = []
+    cache_key_model = f"{url}|{model_id}"
+    text_field = _TEXT_FIELD_OVERRIDE.get(cache_key_model, "inputs")
+    # Once an endpoint signals conversational speaker IDs, jump straight to the unique persona/regional voice (zero wasted 400 retries!)
+    if cache_key_model in _CONVERSATIONAL_MODE_CACHE and not speaker:
+        chosen_speaker = _resolve_conversational_speaker(chosen_speaker, target_lang, "", persona_id=persona_id)
 
     try:
         async with httpx.AsyncClient(timeout=timeout_s) as client:
             for chunk in chunks:
-                payload: dict[str, Any] = {
-                    "inputs": [chunk],
-                    lang_field: target_lang,
-                    "speaker": chosen_speaker,
-                    "pace": chosen_pace,
-                    "speech_sample_rate": sample_rate,
-                    "enable_preprocessing": True,
-                }
-                # Fix sarvam-mcp #79: legacy v3 endpoints reject pitch/loudness params
-                if not is_legacy_v3:
-                    payload["pitch"] = pitch if pitch is not None else profile["pitch"]
-                    payload["loudness"] = loudness if loudness is not None else profile["loudness"]
-                if model_id:
-                    payload["model"] = model_id
-                effective_dict = (dict_id or os.getenv("SARVAM_DICT_ID", "")).strip()
-                if effective_dict:
-                    payload["dict_id"] = effective_dict
-
+                active_speaker = chosen_speaker
                 chunk_bytes: Optional[bytes] = None
-                for attempt in range(2):
+                for attempt in range(4):
+                    payload: dict[str, Any] = {
+                        lang_field: target_lang,
+                        "speaker": active_speaker,
+                        "pace": chosen_pace,
+                        "speech_sample_rate": sample_rate,
+                        "enable_preprocessing": True,
+                    }
+                    if text_field == "text":
+                        payload["text"] = chunk
+                    else:
+                        payload["inputs"] = [chunk]
+                    # Fix sarvam-mcp #79: legacy v3 endpoints reject pitch/loudness params
+                    if not is_legacy_v3 and text_field != "text":
+                        payload["pitch"] = pitch if pitch is not None else profile["pitch"]
+                        payload["loudness"] = loudness if loudness is not None else profile["loudness"]
+                    if model_id:
+                        payload["model"] = model_id
+                    effective_dict = (dict_id or os.getenv("SARVAM_DICT_ID", "")).strip()
+                    if effective_dict:
+                        payload["dict_id"] = effective_dict
+
                     resp = await client.post(url, json=payload, headers=headers)
                     if resp.status_code == 200:
                         _TTS_METRICS["credits_exhausted"] = False
                         _TTS_METRICS["last_error_code"] = None
+                        chosen_speaker = active_speaker
                         ctype = resp.headers.get("content-type", "")
                         if ctype.startswith("audio/"):
                             chunk_bytes = resp.content
@@ -354,12 +439,29 @@ async def synthesize_sarvam_tts(
                                 chunk_bytes = base64.b64decode(data["audio"])
                         if chunk_bytes:
                             break
+                    elif resp.status_code == 400 and attempt < 3:
+                        err_txt = resp.text or ""
+                        err_low = err_txt.lower()
+                        if "use 'text'" in err_low and text_field != "text":
+                            text_field = "text"
+                            _TEXT_FIELD_OVERRIDE[cache_key_model] = "text"
+                            _TTS_METRICS["retries"] += 1
+                            continue
+                        if ("not recognized" in err_low or "available speakers" in err_low) and active_speaker not in PERSONA_CONVERSATIONAL_MAP.values() and active_speaker not in _LANG_SPEAKER_FALLBACK.values():
+                            _CONVERSATIONAL_MODE_CACHE.add(cache_key_model)
+                            next_spk = _resolve_conversational_speaker(active_speaker, target_lang, err_txt, persona_id=persona_id)
+                            if next_spk != active_speaker:
+                                active_speaker = next_spk
+                                _TTS_METRICS["retries"] += 1
+                                continue
+                        _TTS_METRICS["last_error_code"] = 400
+                        break
                     elif resp.status_code == 402:
                         # Fix catalyst #86: flag credit exhaustion explicitly so UI alerts & fallback speaks
                         _TTS_METRICS["credits_exhausted"] = True
                         _TTS_METRICS["last_error_code"] = 402
                         break
-                    elif resp.status_code in (429, 500, 502, 503, 504) and attempt == 0:
+                    elif resp.status_code in (429, 500, 502, 503, 504) and attempt < 2:
                         _TTS_METRICS["retries"] += 1
                         _TTS_METRICS["last_error_code"] = resp.status_code
                         await asyncio.sleep(0.35)

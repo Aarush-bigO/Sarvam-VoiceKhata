@@ -124,13 +124,13 @@ export default function VoiceKhataPage() {
     undefined
   );
 
-  // Support 1-click judge deep links: ?mode=scam | eval | roz | drama | debate | whatsapp | sync
+  // Support 1-click judge deep links: ?mode=studio | scam | eval | roz | drama | debate | whatsapp | sync | translate | payouts
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const m = params.get("mode")?.toLowerCase();
-    const valid = ["eval", "scam", "drama", "debate", "whatsapp", "roz", "sync"];
+    const valid = ["eval", "studio", "scam", "translate", "payouts", "drama", "debate", "whatsapp", "roz", "sync"];
     if (m && valid.includes(m)) {
-      setInitialSarvamMode(m as "eval" | "scam" | "drama" | "debate" | "whatsapp" | "roz" | "sync");
+      setInitialSarvamMode(m as SarvamSuiteMode);
       setActiveTab("sarvam");
       setDrawerOpen(true);
     }
@@ -261,6 +261,10 @@ export default function VoiceKhataPage() {
         emoji: "🙏",
         speakText: greeting,
       });
+      if (ttsMutedRef.current) {
+        setStage("idle");
+        return;
+      }
       setStage("speaking");
       speakAsCharacter(greeting, pid, persona.voice.lang, () => setStage("idle"));
     },
@@ -352,6 +356,15 @@ export default function VoiceKhataPage() {
     },
     [showToast]
   );
+
+  // Allow Payout Sync & suite tools to refresh dashboard KPIs + ledger immediately after SQLite writes
+  useEffect(() => {
+    const onRefresh = () => {
+      void loadAllData();
+    };
+    window.addEventListener("voicekhata:refresh", onRefresh);
+    return () => window.removeEventListener("voicekhata:refresh", onRefresh);
+  }, [loadAllData]);
 
   // Lazily fetch GST / Forecast analytics only when those tabs are opened and data changed
   useEffect(() => {
@@ -920,12 +933,12 @@ export default function VoiceKhataPage() {
   };
 
   const handleResetDemo = async () => {
-    if (typeof window !== "undefined" && !window.confirm("Reset demo kirana data back to starter balances?")) {
+    if (typeof window !== "undefined" && !window.confirm("Reset demo business data back to starter balances?")) {
       return;
     }
     try {
       await resetDemoData();
-      showToast("Demo kirana store reset to starter data.", "info");
+      showToast("Demo business ledger reset to starter data.", "info");
       await loadAllData();
     } catch {
       showToast("Failed to reset demo data.", "error");
@@ -977,7 +990,7 @@ export default function VoiceKhataPage() {
 
             {/* Center: Couture Serif Brand Wordmark */}
             <div className="text-center">
-              <div className="font-editorial text-sm font-light uppercase tracking-[0.44em] text-[#f5f2eb] drop-shadow-[0_0_24px_rgba(214,195,165,0.2)] sm:text-base">
+              <div className="font-editorial text-[11px] font-light uppercase tracking-[0.26em] text-[#f5f2eb] drop-shadow-[0_0_24px_rgba(214,195,165,0.2)] sm:text-base sm:tracking-[0.44em]">
                 VoiceKhata
               </div>
             </div>
@@ -987,7 +1000,7 @@ export default function VoiceKhataPage() {
               <button
                 type="button"
                 onClick={() => setDrawerOpen((o) => !o)}
-                className="ghost-pill relative inline-flex items-center gap-2 px-4 py-1.5 text-[10px] font-light uppercase tracking-[0.22em]"
+                className="ghost-pill relative inline-flex items-center gap-1.5 px-2.5 py-1 text-[9px] font-light uppercase tracking-[0.16em] sm:gap-2 sm:px-4 sm:py-1.5 sm:text-[10px] sm:tracking-[0.22em]"
               >
                 <span>Ledger</span>
                 {pendingApprovalsCount > 0 && (
@@ -1074,62 +1087,11 @@ export default function VoiceKhataPage() {
             onStopHoldMic={stopVoiceCapture}
             onSubmitText={submitVoiceText}
             onScanSample={handleScanSample}
-            footerSlot={
-              <div
-                aria-label="Key Metrics"
-                className="atelier-glass flex flex-wrap items-center justify-center gap-x-4 gap-y-1 rounded-full px-5 py-1.5 text-[10px] uppercase tracking-[0.2em] text-zinc-300"
-              >
-                <button
-                  type="button"
-                  onClick={() => openWorkspaceTab("khata")}
-                  className="transition hover:text-white"
-                >
-                  Sales{" "}
-                  <span className="ml-1 font-mono text-zinc-200 tabular-nums">
-                    {stats ? formatINR(stats.total_sales_today) : "—"}
-                  </span>
-                </button>
-                <span className="text-zinc-700" aria-hidden="true">
-                  ·
-                </span>
-                <button
-                  type="button"
-                  onClick={() => openWorkspaceTab("khata")}
-                  className="transition hover:text-white"
-                >
-                  Expense{" "}
-                  <span className="ml-1 font-mono text-zinc-300 tabular-nums">
-                    {stats ? formatINR(stats.total_expense_today) : "—"}
-                  </span>
-                </button>
-                <span className="text-zinc-700" aria-hidden="true">
-                  ·
-                </span>
-                <button
-                  type="button"
-                  onClick={() => openWorkspaceTab("udhari")}
-                  className="transition hover:text-[#d6c3a5]"
-                >
-                  Udhaar{" "}
-                  <span className="ml-1 font-mono text-[#d6c3a5] tabular-nums">
-                    {stats ? formatINR(stats.total_outstanding) : "—"}
-                  </span>
-                </button>
-                <span className="text-zinc-700" aria-hidden="true">
-                  ·
-                </span>
-                <button
-                  type="button"
-                  onClick={() => openWorkspaceTab("forecast")}
-                  className="transition hover:text-white"
-                >
-                  PayScore{" "}
-                  <span className="ml-1 font-mono text-zinc-200 tabular-nums">
-                    {stats ? `${stats.payscore.score}/100` : "—"}
-                  </span>
-                </button>
-              </div>
-            }
+            onDismissReply={() => {
+              setTranscript("");
+              setParsed(null);
+              setLastVoiceReply("");
+            }}
           />
         </main>
 

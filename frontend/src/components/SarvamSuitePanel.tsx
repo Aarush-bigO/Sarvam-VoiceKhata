@@ -4,11 +4,14 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   AudioWaveform,
+  BellRing,
   CheckCircle2,
   Download,
   FileUp,
   FlaskConical,
   HeartHandshake,
+  Languages,
+  Layers,
   MessageCircle,
   Mic,
   MicOff,
@@ -16,14 +19,51 @@ import {
   Radio,
   RefreshCw,
   ShieldAlert,
+  Sparkles,
   Swords,
   Volume2,
 } from "lucide-react";
+import { playTransactionChime } from "@/lib/sound";
+import { WaveformPlayer } from "@/components/WaveformPlayer";
 
 const API_BASE =
   (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/+$/, "");
 
-type SuiteMode = "eval" | "scam" | "drama" | "debate" | "whatsapp" | "roz" | "sync";
+type SuiteMode = "eval" | "studio" | "scam" | "translate" | "payouts" | "drama" | "debate" | "whatsapp" | "roz" | "sync";
+
+interface StudioCastItem {
+  id: string;
+  name: string;
+  voice_name: string;
+  gender: string;
+  lang: string;
+  vibe: string;
+  sample: string;
+}
+
+interface StudioTake {
+  id: string;
+  persona: string;
+  voiceLabel: string;
+  lang: string;
+  sampleRate: number;
+  ttfbMs: number;
+  durationS: number;
+  blob: Blob;
+  text: string;
+}
+
+interface InterpretTurn {
+  id: string;
+  transcript: string;
+  srcLang: string;
+  translated: string;
+  tgtLang: string;
+  sttMs: number;
+  trMs: number;
+  ttsMs: number;
+  blob?: Blob;
+}
 
 interface ChatMsg {
   speaker: "caller" | "user" | "coach" | "opponent";
@@ -130,6 +170,360 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
   useEffect(() => {
     if (initialMode) setMode(initialMode);
   }, [initialMode]);
+  const [trText, setTrText] = useState("Namaste! Aapka bill ₹1,850 UPI se jama ho gaya hai. Dhanyavaad.");
+  const [trTarget, setTrTarget] = useState("ta-IN");
+  const [trStyle, setTrStyle] = useState<"formal" | "modern-colloquial" | "code-mixed">("formal");
+  const [trPresetId, setTrPresetId] = useState<string>("bill_paid");
+  const [trBusy, setTrBusy] = useState(false);
+  const [sbAmount, setSbAmount] = useState("1850");
+  const [sbSender, setSbSender] = useState("Sharma ji");
+  const [sbBusy, setSbBusy] = useState(false);
+  const [psPlatform, setPsPlatform] = useState("swiggy");
+  const [psBusy, setPsBusy] = useState(false);
+  const [psPosting, setPsPosting] = useState(false);
+  const [psPostedMsg, setPsPostedMsg] = useState<string | null>(null);
+  const [psResult, setPsResult] = useState<{
+    platform: { id: string; name: string; sector: string; expected_commission_pct: number };
+    is_sample: boolean;
+    order_count: number;
+    gross_sales: number;
+    commission_total: number;
+    gst_total: number;
+    tcs_total: number;
+    deductions_total: number;
+    net_payout: number;
+    effective_commission_pct: number;
+    expected_commission_pct: number;
+    anomaly_count: number;
+    estimated_overcharge_inr: number;
+    anomalies: { order_id: string; expected_pct: number; charged_pct: number; overcharge_inr: number; reason: string }[];
+    rows: { order_id: string; gross: number; commission: number; commission_pct: number; net_payout: number }[];
+    spoken_summary: string;
+  } | null>(null);
+  const psFileRef = useRef<HTMLInputElement | null>(null);
+
+  const runSamplePayout = async (pid?: string) => {
+    const target = pid || psPlatform;
+    if (pid) setPsPlatform(pid);
+    setPsBusy(true);
+    setPsPostedMsg(null);
+    try {
+      const res = await fetch(`${API_BASE}/api/integrations/sample-settlement`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ platform_id: target }),
+      });
+      if (res.ok) setPsResult(await res.json());
+    } finally {
+      setPsBusy(false);
+    }
+  };
+
+  const uploadPayoutCsv = async (file: File) => {
+    setPsBusy(true);
+    setPsPostedMsg(null);
+    try {
+      const fd = new FormData();
+      fd.append("platform_id", psPlatform);
+      fd.append("file", file);
+      const res = await fetch(`${API_BASE}/api/integrations/reconcile-csv`, {
+        method: "POST",
+        body: fd,
+      });
+      if (res.ok) setPsResult(await res.json());
+      else setPsPostedMsg("CSV error: include columns like order_id, gross, commission, gst.");
+    } finally {
+      setPsBusy(false);
+    }
+  };
+
+  const postPayoutToLedger = async () => {
+    if (!psResult || psPosting) return;
+    setPsPosting(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/integrations/post-to-ledger`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          platform_id: psResult.platform.id,
+          gross_sales: psResult.gross_sales,
+          deductions_total: psResult.deductions_total,
+          order_count: psResult.order_count,
+          is_sample: psResult.is_sample,
+        }),
+      });
+      if (res.ok) {
+        const d = await res.json();
+        setPsPostedMsg(`Posted to SQLite Ledger (#${d.sale_entry_id}): Net ₹${Math.round(d.net_payout).toLocaleString("en-IN")}`);
+        playTransactionChime("sale");
+        window.dispatchEvent(new CustomEvent("voicekhata:refresh"));
+      }
+    } finally {
+      setPsPosting(false);
+    }
+  };
+  const [trResult, setTrResult] = useState<{
+    translated_text: string;
+    source_language_code: string;
+    target_language_code: string;
+    latency_ms: number;
+    engine: string;
+    live: boolean;
+    tts_synthesized: boolean;
+    tts_voice?: string | null;
+    audio_base64?: string | null;
+  } | null>(null);
+  const [trPresets, setTrPresets] = useState<{ id: string; sector: string; label: string; text: string }[]>([]);
+  const [interpRecording, setInterpRecording] = useState(false);
+  const [interpBusy, setInterpBusy] = useState(false);
+  const [interpErr, setInterpErr] = useState<string | null>(null);
+  const [interpTurns, setInterpTurns] = useState<InterpretTurn[]>([]);
+  const interpRecRef = useRef<MediaRecorder | null>(null);
+  const interpChunksRef = useRef<Blob[]>([]);
+
+  // Release mic stream tracks and active audio cleanly if drawer unmounts mid-recording
+  useEffect(() => {
+    return () => {
+      try {
+        if (interpRecRef.current && interpRecRef.current.state !== "inactive") {
+          interpRecRef.current.stop();
+        }
+        interpRecRef.current = null;
+      } catch {
+        // Ignore teardown race
+      }
+      stopActiveAudio();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ── Voice Studio (Creator Playground — 9 real voices + Canvas waveform) ──
+  const [studioCast, setStudioCast] = useState<StudioCastItem[]>([]);
+  const [studioPersona, setStudioPersona] = useState("Riya");
+  const [studioLang, setStudioLang] = useState("hi-IN");
+  const [studioPace, setStudioPace] = useState(1.0);
+  const [studioText, setStudioText] = useState(
+    "[warm] Namaste! Main Riya hoon. [pause] Ask me anything, kisi bhi bhasha mein."
+  );
+  const [studioBusy, setStudioBusy] = useState(false);
+  const [studioNote, setStudioNote] = useState<string | null>(null);
+  const [studioTakes, setStudioTakes] = useState<StudioTake[]>([]);
+
+  useEffect(() => {
+    if (mode !== "studio" || studioCast.length > 0) return;
+    fetch(`${API_BASE}/api/voice-studio/cast`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (Array.isArray(d?.cast)) setStudioCast(d.cast);
+      })
+      .catch(() => undefined);
+  }, [mode, studioCast.length]);
+
+  const b64ToWavBlob = (b64: string): Blob => {
+    const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    return new Blob([bin], { type: "audio/wav" });
+  };
+
+  const generateStudioClip = async () => {
+    if (!studioText.trim() || studioBusy) return;
+    setStudioBusy(true);
+    setStudioNote(null);
+    try {
+      const res = await fetch(`${API_BASE}/api/voice-studio/synthesize`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: studioText,
+          persona_id: studioPersona,
+          language_code: studioLang,
+          pace: studioPace,
+          sample_rate: sampleRate,
+        }),
+      });
+      if (!res.ok) {
+        setStudioNote(`Error HTTP ${res.status}`);
+        return;
+      }
+      const d = await res.json();
+      if (d.synthesized && d.audio_base64) {
+        const blob = b64ToWavBlob(d.audio_base64);
+        const take: StudioTake = {
+          id: `${Date.now()}`,
+          persona: d.persona_id,
+          voiceLabel: d.voice_label || d.persona_id,
+          lang: d.language_code,
+          sampleRate: d.sample_rate,
+          ttfbMs: d.ttfb_ms,
+          durationS: d.duration_s || 0,
+          blob,
+          text: d.prepared_text,
+        };
+        setStudioTakes((prev) => [take, ...prev].slice(0, 3));
+        refreshTelemetry();
+      } else {
+        setStudioNote(d.engine_label || "Fallback mode — previewing via browser speech.");
+        void speakLine(studioText, studioPersona);
+      }
+    } finally {
+      setStudioBusy(false);
+    }
+  };
+
+  const toggleLiveInterpreter = async () => {
+    setInterpErr(null);
+    if (interpRecording && interpRecRef.current) {
+      interpRecRef.current.stop();
+      setInterpRecording(false);
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType =
+        typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+          ? "audio/webm;codecs=opus"
+          : "audio/webm";
+      const rec = new MediaRecorder(stream, { mimeType });
+      interpChunksRef.current = [];
+      rec.ondataavailable = (ev) => {
+        if (ev.data.size > 0) interpChunksRef.current.push(ev.data);
+      };
+      rec.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(interpChunksRef.current, { type: mimeType });
+        if (blob.size < 200) {
+          setInterpErr("Recording too short — hold/speak for at least 1 second.");
+          return;
+        }
+        setInterpBusy(true);
+        try {
+          const fd = new FormData();
+          fd.append("file", blob, "interpret.webm");
+          fd.append("source_language_code", "auto");
+          fd.append("target_language_code", trTarget);
+          fd.append("mode", trStyle);
+          fd.append("sample_rate", String(sampleRate));
+          const res = await fetch(`${API_BASE}/api/translate/voice-interpret`, {
+            method: "POST",
+            body: fd,
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            setInterpErr(data?.detail || `Interpret failed (HTTP ${res.status})`);
+            return;
+          }
+          const wavBlob = data.audio_base64 ? b64ToWavBlob(data.audio_base64) : undefined;
+          setInterpTurns((prev) =>
+            [
+              {
+                id: `${Date.now()}`,
+                transcript: data.transcript,
+                srcLang: data.source_language_code,
+                translated: data.translated_text,
+                tgtLang: data.target_language_code,
+                sttMs: data.stt_ms,
+                trMs: data.translate_ms,
+                ttsMs: data.tts_ms,
+                blob: wavBlob,
+              },
+              ...prev,
+            ].slice(0, 4)
+          );
+          if (wavBlob) {
+            playBlobAudio(wavBlob);
+            refreshTelemetry();
+          }
+        } catch {
+          setInterpErr("Could not reach live interpreter backend.");
+        } finally {
+          setInterpBusy(false);
+        }
+      };
+      interpRecRef.current = rec;
+      rec.start();
+      setInterpRecording(true);
+    } catch {
+      setInterpErr("Microphone permission denied — allow mic access to use Live Interpreter.");
+    }
+  };
+
+  useEffect(() => {
+    if (mode !== "translate" || trPresets.length > 0) return;
+    fetch(`${API_BASE}/api/translate/status`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (Array.isArray(d?.presets)) setTrPresets(d.presets);
+      })
+      .catch(() => undefined);
+  }, [mode, trPresets.length]);
+
+  const runTranslateSpeak = async () => {
+    if (!trText.trim() || trBusy) return;
+    setTrBusy(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/translate/speak`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: trText,
+          target_language_code: trTarget,
+          mode: trStyle,
+          preset_id: trPresetId,
+          speak: true,
+          sample_rate: sampleRate,
+        }),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      setTrResult(data);
+      if (data.audio_base64) {
+        const bin = Uint8Array.from(atob(data.audio_base64), (c) => c.charCodeAt(0));
+        playBlobAudio(new Blob([bin], { type: "audio/wav" }));
+        refreshTelemetry();
+      } else if (data.translated_text && onSpeakToAvatar) {
+        onSpeakToAvatar(data.translated_text, { personaId: "Riya", mood: "happy", gesture: "namaste" });
+      }
+    } finally {
+      setTrBusy(false);
+    }
+  };
+
+  const triggerSoundbox = async (overrideAmount?: string) => {
+    const amt = (overrideAmount ?? sbAmount).replace(/[^\d]/g, "") || "500";
+    const who = sbSender.trim();
+    const formatted = Number(amt).toLocaleString("en-IN");
+    const msg = who
+      ? `VoiceKhata par ${who} se ₹${formatted} UPI se praapt hue. Dhanyavaad!`
+      : `VoiceKhata par ₹${formatted} UPI se praapt hue. Dhanyavaad!`;
+    if (overrideAmount) setSbAmount(amt);
+    setSbBusy(true);
+    playTransactionChime("sale");
+    try {
+      const res = await fetch(`${API_BASE}/api/translate/speak`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: msg,
+          target_language_code: trTarget,
+          mode: "formal",
+          preset_id: "soundbox_upi",
+          speak: true,
+          sample_rate: sampleRate,
+        }),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      setTrResult(data);
+      if (data.audio_base64) {
+        const bin = Uint8Array.from(atob(data.audio_base64), (c) => c.charCodeAt(0));
+        playBlobAudio(new Blob([bin], { type: "audio/wav" }));
+        refreshTelemetry();
+      } else if (data.translated_text && onSpeakToAvatar) {
+        onSpeakToAvatar(data.translated_text, { personaId: "Riya", mood: "happy", gesture: "namaste" });
+      }
+    } finally {
+      setSbBusy(false);
+    }
+  };
   const [langCode, setLangCode] = useState("hi-IN");
   const [sampleRate, setSampleRate] = useState<8000 | 24000>(24000);
   const [ttsLabel, setTtsLabel] = useState("Sarvam's latest TTS model");
@@ -349,7 +743,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
   const [dramaTopic, setDramaTopic] = useState("");
   const [dramaPasteText, setDramaPasteText] = useState("");
   const [dramaFile, setDramaFile] = useState<File | null>(null);
-  const [dramaTitle, setDramaTitle] = useState("Aaj Ki Dukaan — Evening Khata Show");
+  const [dramaTitle, setDramaTitle] = useState("Aaj Ka Business — Evening Wrap");
   const [dramaLines, setDramaLines] = useState<DramaLine[]>([]);
   const [dramaAudioUrl, setDramaAudioUrl] = useState<string | null>(null);
   const [dramaMeta, setDramaMeta] = useState<string>("");
@@ -480,20 +874,33 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
 
   // ── Module 3: Debate / Negotiation Arena ───────────────────────────
   const [arenaMode, setArenaMode] = useState("customer_bargain");
+  const [arenaCustomRole, setArenaCustomRole] = useState("Seed VC Partner");
+  const [arenaCustomScenario, setArenaCustomScenario] = useState(
+    "Grilling traction, retention, moat, and why this team wins."
+  );
   const [arenaSessionId, setArenaSessionId] = useState<string | null>(null);
   const [arenaMessages, setArenaMessages] = useState<ChatMsg[]>([]);
   const [arenaInput, setArenaInput] = useState("");
   const [arenaScorecard, setArenaScorecard] = useState<ArenaScorecard | null>(null);
   const [arenaBusy, setArenaBusy] = useState(false);
 
-  const startArena = async () => {
+  const startArena = async (override?: { mode_id: string; role?: string; scenario?: string }) => {
+    const activeMode = override?.mode_id || arenaMode;
     setArenaBusy(true);
     setArenaScorecard(null);
     try {
+      const body =
+        activeMode === "custom"
+          ? {
+              mode_id: "custom",
+              custom_role: (override?.role ?? arenaCustomRole).trim() || "Expert Counterpart",
+              custom_scenario: (override?.scenario ?? arenaCustomScenario).trim() || "Live spoken negotiation.",
+            }
+          : { mode_id: activeMode };
       const r = await fetch(`${API_BASE}/api/debate-arena/start`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode_id: arenaMode }),
+        body: JSON.stringify(body),
       });
       const d = await r.json();
       setArenaSessionId(d.session_id);
@@ -589,7 +996,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
 
   // ── Module 6: Agent-to-Agent Khata Handshake ───────────────────────
   const [syncAmount, setSyncAmount] = useState("4850");
-  const [syncItem, setSyncItem] = useState("25kg Basmati Chawal + 10L Tel");
+  const [syncItem, setSyncItem] = useState("Monthly Restock & Supply Invoice #204");
   const [syncResult, setSyncResult] = useState<{
     invoice_id: string;
     transcript: { speaker: string; role: string; text: string }[];
@@ -606,7 +1013,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          item: syncItem || "25kg Basmati Chawal + 10L Tel",
+          item: syncItem || "Monthly Restock & Supply Invoice #204",
           amount_inr: Number(syncAmount) || 4850,
         }),
       });
@@ -697,7 +1104,10 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
   };
 
   const modes: { id: SuiteMode; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+    { id: "studio", label: "Voice Studio", icon: Sparkles },
     { id: "scam", label: "Scam Shield", icon: ShieldAlert },
+    { id: "translate", label: "Bharat Bridge", icon: Languages },
+    { id: "payouts", label: "Payout Sync", icon: Layers },
     { id: "eval", label: "Beta Eval Lab", icon: FlaskConical },
     { id: "roz", label: "Roz Care", icon: HeartHandshake },
     { id: "drama", label: "Radio Drama", icon: Radio },
@@ -716,8 +1126,8 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
               Sarvam Suite
             </h2>
             <p className="mt-1 text-xs font-light text-zinc-400">
-              Seven voice workflows synced to the 3D Avatar &amp; powered by{" "}
-              <span className="text-[#d6c3a5]">Sarvam&apos;s latest TTS model</span>.
+              Ten voice workflows synced to the 3D Avatar &amp; powered by{" "}
+              <span className="text-[#d6c3a5]">Sarvam&apos;s latest TTS model</span> + Translate + STT.
             </p>
           </div>
           <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[10px] uppercase tracking-[0.16em] text-zinc-400">
@@ -818,6 +1228,128 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
         })}
       </div>
 
+      {/* MODULE: VOICE STUDIO (ELEVENLABS-STYLE PLAYGROUND — 9 REAL VOICES + WAVEFORM) */}
+      {mode === "studio" && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-3">
+            {(studioCast.length > 0
+              ? studioCast
+              : [
+                  { id: "Riya", name: "Riya", voice_name: "Sanchita", gender: "Female", lang: "hi-IN", vibe: "Warm assistant", sample: "[warm] Namaste! Main Riya hoon. [pause] Ask me anything." },
+                  { id: "Chetana", name: "Chetana", voice_name: "Ishita", gender: "Female", lang: "en-IN", vibe: "Bilingual EN-HI", sample: "[excited] Hey there! Ask me anything anytime." },
+                  { id: "Kabir", name: "Kabir", voice_name: "Kabir", gender: "Male", lang: "hi-IN", vibe: "Natural Hindi male", sample: "Namaste ji, main Kabir hoon. Boliye kya kaam hai?" },
+                ]
+            ).map((v) => {
+              const selected = studioPersona === v.id;
+              return (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => {
+                    setStudioPersona(v.id);
+                    setStudioLang(v.lang);
+                    setStudioText(v.sample);
+                  }}
+                  className={`rounded-xl border px-3 py-2 text-left transition ${
+                    selected
+                      ? "border-[#d6c3a5]/80 bg-[#d6c3a5]/15 text-[#f4ead8] shadow-[0_0_20px_rgba(214,195,165,0.12)]"
+                      : "border-white/10 bg-white/[0.02] text-zinc-300 hover:border-white/25 hover:text-white"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-medium">{v.name}</span>
+                    <span className="font-mono text-[9px] uppercase text-[#d6c3a5]/90">{v.voice_name}</span>
+                  </div>
+                  <div className="mt-0.5 truncate text-[10px] font-light text-zinc-400">
+                    {v.gender} · {v.vibe}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <textarea
+            value={studioText}
+            onChange={(e) => setStudioText(e.target.value)}
+            rows={3}
+            aria-label="Voice Studio script"
+            placeholder="Type any script in Hindi, English, Hinglish, or regional Indian languages..."
+            className="w-full rounded-xl border border-white/15 bg-black/40 p-3 text-sm font-light text-white placeholder-zinc-500 focus:border-[#d6c3a5] focus:outline-none"
+          />
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {AUDIO_TAG_PILLS.map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                onClick={() => setStudioText((prev) => `${prev.trim()} ${tag}`.trim())}
+                className="rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-0.5 font-mono text-[10px] text-[#d6c3a5] transition hover:border-[#d6c3a5]/60 hover:bg-[#d6c3a5]/10"
+              >
+                {tag}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <select
+              value={studioLang}
+              onChange={(e) => setStudioLang(e.target.value)}
+              aria-label="Voice Studio language"
+              className="rounded-lg border border-white/15 bg-[#0c0c10] pl-3 pr-7 py-2 text-xs text-white focus:border-[#d6c3a5] focus:outline-none"
+            >
+              {INDIC_LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.label} ({l.code})
+                </option>
+              ))}
+              <option value="en-IN">English (en-IN)</option>
+            </select>
+
+            <label className="flex items-center gap-2 text-[11px] text-zinc-400">
+              <span className="font-mono text-[#d6c3a5]">{studioPace.toFixed(2)}x</span>
+              <input
+                type="range"
+                min={0.75}
+                max={1.3}
+                step={0.05}
+                value={studioPace}
+                aria-label="Voice speaking pace"
+                onChange={(e) => setStudioPace(parseFloat(e.target.value))}
+                className="w-24 accent-[#d6c3a5]"
+              />
+            </label>
+
+            <button
+              type="button"
+              onClick={() => void generateStudioClip()}
+              disabled={studioBusy || !studioText.trim()}
+              className="ml-auto inline-flex items-center gap-2 rounded-lg border border-[#d6c3a5]/70 bg-[#d6c3a5] px-4 py-2 text-xs font-medium text-black transition hover:bg-[#f4ead8] disabled:opacity-50"
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              {studioBusy ? "Synthesizing..." : `Generate (${sampleRate / 1000} kHz)`}
+            </button>
+          </div>
+
+          {studioNote && (
+            <p className="text-xs font-light text-zinc-400">{studioNote}</p>
+          )}
+
+          {studioTakes.length > 0 && (
+            <div className="space-y-2.5">
+              {studioTakes.map((take, i) => (
+                <WaveformPlayer
+                  key={take.id}
+                  blob={take.blob}
+                  durationHint={take.durationS}
+                  filename={`voicekhata-${take.persona.toLowerCase()}-${take.sampleRate / 1000}k.wav`}
+                  label={`Take ${i + 1} · ${take.persona} (${take.lang} · ${take.sampleRate / 1000} kHz · ${take.ttfbMs} ms)`}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* BETA EVAL LAB (SPEECH RESEARCH HARNESS) */}
       {mode === "eval" && (
         <div className="space-y-4">
@@ -916,6 +1448,370 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
         </div>
       )}
 
+      {/* MODULE: BHARAT BRIDGE (SARVAM TRANSLATE + SPEAK) */}
+      {mode === "translate" && (
+        <div className="space-y-4">
+          {/* Live Voice-to-Voice Interpreter (MediaRecorder webm/opus -> saaras:v4 -> mayura:v1 -> TTS) */}
+          <div className="atelier-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] uppercase tracking-[0.18em] text-[#f4ead8]">
+                Live Voice-to-Voice Interpreter
+              </div>
+              <p className="mt-0.5 text-[11px] font-light text-zinc-400">
+                Speak in any Indian language → Sarvam STT → Translate → Spoken reply in{" "}
+                <strong className="text-[#d6c3a5]">{INDIC_LANGUAGES.find((l) => l.code === trTarget)?.label || trTarget}</strong>.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={interpBusy}
+              onClick={() => void toggleLiveInterpreter()}
+              className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium transition disabled:opacity-50 ${
+                interpRecording
+                  ? "border-rose-400/70 bg-rose-500/20 text-rose-100 shadow-[0_0_20px_rgba(244,63,94,0.28)]"
+                  : "border-[#d6c3a5]/70 bg-[#d6c3a5] text-black hover:bg-[#f4ead8]"
+              }`}
+            >
+              {interpRecording ? <MicOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Mic className="h-3.5 w-3.5" aria-hidden="true" />}
+              {interpBusy ? "Interpreting..." : interpRecording ? "Stop & Translate" : "Speak & Translate"}
+            </button>
+          </div>
+          {interpErr && (
+            <p className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-200">
+              {interpErr}
+            </p>
+          )}
+          {interpTurns.length > 0 && (
+            <div className="space-y-2.5">
+              {interpTurns.map((t) => (
+                <div key={t.id} className="atelier-glass space-y-2 rounded-2xl p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-zinc-400">
+                    <span>
+                      {t.srcLang} → <strong className="text-[#d6c3a5]">{t.tgtLang}</strong>
+                    </span>
+                    <span>
+                      STT {Math.round(t.sttMs)}ms · TR {Math.round(t.trMs)}ms · TTS {Math.round(t.ttsMs)}ms
+                    </span>
+                  </div>
+                  <p className="text-xs font-light text-zinc-400">&ldquo;{t.transcript}&rdquo;</p>
+                  <p className="text-sm font-light text-[#f5f2eb]">{t.translated}</p>
+                  {t.blob && (
+                    <WaveformPlayer
+                      blob={t.blob}
+                      filename={`interpreter-${t.tgtLang}.wav`}
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(trPresets.length > 0
+              ? trPresets
+              : [
+                  { id: "bill_paid", sector: "Retail", label: "Payment Received", text: "Namaste! Aapka bill ₹1,850 UPI se jama ho gaya hai. Dhanyavaad." },
+                  { id: "rx_ready", sector: "Medical", label: "Medicine Ready", text: "Aapka dawai order ready hai. Kripya shaam 6 baje tak collect kar lijiye." },
+                ]
+            ).map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => {
+                  setTrPresetId(p.id);
+                  setTrText(p.text);
+                }}
+                className={`rounded-full border px-2.5 py-1 text-[10px] uppercase tracking-[0.14em] transition ${
+                  trPresetId === p.id
+                    ? "border-[#d6c3a5]/70 bg-[#d6c3a5]/20 text-[#f4ead8]"
+                    : "border-white/10 text-zinc-400 hover:border-white/25 hover:text-white"
+                }`}
+              >
+                {p.sector} · {p.label}
+              </button>
+            ))}
+          </div>
+
+          <textarea
+            value={trText}
+            onChange={(e) => {
+              setTrText(e.target.value);
+              setTrPresetId("");
+            }}
+            rows={3}
+            placeholder="Type any Hindi, English, or Hinglish business message..."
+            className="w-full rounded-xl border border-white/15 bg-black/40 p-3 text-sm font-light text-white placeholder-zinc-500 focus:border-[#d6c3a5] focus:outline-none"
+          />
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              value={trTarget}
+              onChange={(e) => setTrTarget(e.target.value)}
+              aria-label="Target Indian language"
+              className="rounded-lg border border-white/15 bg-[#0c0c10] pl-3 pr-7 py-2 text-xs text-white focus:border-[#d6c3a5] focus:outline-none"
+            >
+              {INDIC_LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.label} ({l.code})
+                </option>
+              ))}
+            </select>
+            <select
+              value={trStyle}
+              onChange={(e) => setTrStyle(e.target.value as "formal" | "modern-colloquial" | "code-mixed")}
+              aria-label="Translation style"
+              className="rounded-lg border border-white/15 bg-[#0c0c10] pl-3 pr-7 py-2 text-xs text-white focus:border-[#d6c3a5] focus:outline-none"
+            >
+              <option value="formal">Formal</option>
+              <option value="modern-colloquial">Colloquial</option>
+              <option value="code-mixed">Code-Mixed</option>
+            </select>
+            <button
+              type="button"
+              onClick={runTranslateSpeak}
+              disabled={trBusy || !trText.trim()}
+              className="inline-flex items-center gap-2 rounded-lg border border-[#d6c3a5]/60 bg-[#d6c3a5]/15 px-4 py-2 text-xs font-medium text-[#f4ead8] transition hover:bg-[#d6c3a5]/25 disabled:opacity-50"
+            >
+              <Languages className="h-3.5 w-3.5" aria-hidden="true" />
+              {trBusy ? "Translating..." : "Translate & Speak"}
+            </button>
+          </div>
+
+          {/* Zero-Hardware Software Soundbox (UPI Alert in selected Indian language) */}
+          <div className="atelier-glass space-y-3 rounded-2xl p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <BellRing className="h-4 w-4 text-[#d6c3a5]" aria-hidden="true" />
+                <div>
+                  <div className="text-[11px] uppercase tracking-[0.18em] text-[#f4ead8]">
+                    Software Soundbox
+                  </div>
+                  <p className="text-[11px] font-light text-zinc-400">
+                    ₹0 hardware UPI alert — chime + spoken confirmation in {INDIC_LANGUAGES.find((l) => l.code === trTarget)?.label || trTarget}.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {["100", "500", "1850", "4500"].map((amt) => (
+                  <button
+                    key={amt}
+                    type="button"
+                    disabled={sbBusy}
+                    onClick={() => void triggerSoundbox(amt)}
+                    className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] transition disabled:opacity-50 ${
+                      sbAmount === amt
+                        ? "border-[#d6c3a5]/70 bg-[#d6c3a5]/20 text-[#f4ead8]"
+                        : "border-white/15 text-zinc-300 hover:border-white/30 hover:text-white"
+                    }`}
+                  >
+                    ₹{Number(amt).toLocaleString("en-IN")}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                value={sbSender}
+                onChange={(e) => setSbSender(e.target.value)}
+                placeholder="Customer name"
+                aria-label="Soundbox customer name"
+                className="min-w-[140px] flex-1 rounded-lg border border-white/15 bg-black/40 px-3 py-1.5 text-xs text-white placeholder-zinc-500 focus:border-[#d6c3a5] focus:outline-none"
+              />
+              <input
+                type="text"
+                inputMode="numeric"
+                value={sbAmount}
+                onChange={(e) => setSbAmount(e.target.value.replace(/[^\d]/g, ""))}
+                placeholder="Amount"
+                aria-label="Soundbox amount in rupees"
+                className="w-24 rounded-lg border border-white/15 bg-black/40 px-3 py-1.5 font-mono text-xs text-white placeholder-zinc-500 focus:border-[#d6c3a5] focus:outline-none"
+              />
+              <button
+                type="button"
+                disabled={sbBusy}
+                onClick={() => void triggerSoundbox()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#d6c3a5]/60 bg-[#d6c3a5]/15 px-3.5 py-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-[#f4ead8] transition hover:bg-[#d6c3a5]/25 disabled:opacity-50"
+              >
+                <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
+                {sbBusy ? "Announcing..." : "Test Soundbox"}
+              </button>
+            </div>
+          </div>
+
+          {trResult && (
+            <div className="atelier-glass space-y-2.5 rounded-2xl p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] uppercase tracking-[0.16em] text-zinc-400">
+                <span>
+                  {trResult.source_language_code} → <strong className="text-[#d6c3a5]">{trResult.target_language_code}</strong>
+                </span>
+                <span className="font-mono text-zinc-300">
+                  {trResult.latency_ms} ms · {trResult.live ? "mayura:v1 live" : "preview"}
+                </span>
+              </div>
+              <p className="text-base font-light leading-relaxed text-[#f5f2eb]">
+                {trResult.translated_text}
+              </p>
+              <div className="flex items-center gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (trResult.audio_base64) {
+                      const bin = Uint8Array.from(atob(trResult.audio_base64), (c) => c.charCodeAt(0));
+                      playBlobAudio(new Blob([bin], { type: "audio/wav" }));
+                    } else {
+                      speakLine(trResult.translated_text, "Riya");
+                    }
+                  }}
+                  className="ghost-pill inline-flex items-center gap-1.5 px-3 py-1 text-[10px] uppercase tracking-[0.16em] text-[#f4ead8]"
+                >
+                  <Volume2 className="h-3 w-3 text-[#d6c3a5]" aria-hidden="true" />
+                  Replay Voice
+                </button>
+                {trResult.tts_voice && (
+                  <span className="font-mono text-[10px] text-zinc-400">{trResult.tts_voice}</span>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* MODULE: PLATFORM PAYOUT SYNC (SWIGGY / ZOMATO / BLINKIT / AMAZON / RAZORPAY / PHONEPE) */}
+      {mode === "payouts" && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { id: "swiggy", label: "Swiggy" },
+              { id: "zomato", label: "Zomato" },
+              { id: "blinkit", label: "Blinkit" },
+              { id: "zepto", label: "Zepto" },
+              { id: "amazon", label: "Amazon" },
+              { id: "flipkart", label: "Flipkart" },
+              { id: "razorpay", label: "Razorpay" },
+              { id: "phonepe", label: "PhonePe" },
+            ].map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => {
+                  setPsPlatform(p.id);
+                  void runSamplePayout(p.id);
+                }}
+                className={`rounded-full border px-2.5 py-1 text-[10px] uppercase tracking-[0.12em] transition ${
+                  psPlatform === p.id
+                    ? "border-[#d6c3a5]/70 bg-[#d6c3a5]/20 text-[#f4ead8]"
+                    : "border-white/10 text-zinc-400 hover:border-white/25 hover:text-white"
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              disabled={psBusy}
+              onClick={() => void runSamplePayout()}
+              className="inline-flex items-center gap-2 rounded-lg border border-[#d6c3a5]/60 bg-[#d6c3a5]/15 px-3.5 py-2 text-xs font-medium text-[#f4ead8] transition hover:bg-[#d6c3a5]/25 disabled:opacity-50"
+            >
+              <Play className="h-3.5 w-3.5" aria-hidden="true" />
+              {psBusy ? "Reconciling..." : "Load Sample Statement"}
+            </button>
+            <input
+              ref={psFileRef}
+              type="file"
+              accept=".csv,text/csv"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void uploadPayoutCsv(f);
+                e.target.value = "";
+              }}
+            />
+            <button
+              type="button"
+              disabled={psBusy}
+              onClick={() => psFileRef.current?.click()}
+              className="ghost-pill inline-flex items-center gap-1.5 px-3.5 py-2 text-[11px] uppercase tracking-[0.14em] text-zinc-200 hover:text-white disabled:opacity-50"
+            >
+              <FileUp className="h-3.5 w-3.5 text-[#d6c3a5]" aria-hidden="true" />
+              Upload Real CSV
+            </button>
+            <span className="font-mono text-[10px] text-zinc-500">
+              Webhook: /api/integrations/webhook/{psPlatform}
+            </span>
+          </div>
+
+          {psResult && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                <div className="atelier-stat rounded-xl px-3.5 py-2.5">
+                  <div className="text-[9px] uppercase tracking-[0.18em] text-zinc-400">Gross Sales</div>
+                  <div className="mt-1 font-mono text-base text-white">₹{Math.round(psResult.gross_sales).toLocaleString("en-IN")}</div>
+                </div>
+                <div className="atelier-stat rounded-xl px-3.5 py-2.5">
+                  <div className="text-[9px] uppercase tracking-[0.18em] text-zinc-400">Deductions ({psResult.effective_commission_pct}% comm)</div>
+                  <div className="mt-1 font-mono text-base text-zinc-300">₹{Math.round(psResult.deductions_total).toLocaleString("en-IN")}</div>
+                </div>
+                <div className="atelier-stat rounded-xl px-3.5 py-2.5">
+                  <div className="text-[9px] uppercase tracking-[0.18em] text-[#d6c3a5]">Net Payout</div>
+                  <div className="mt-1 font-mono text-base text-[#f4ead8]">₹{Math.round(psResult.net_payout).toLocaleString("en-IN")}</div>
+                </div>
+                <div className="atelier-stat rounded-xl px-3.5 py-2.5">
+                  <div className="text-[9px] uppercase tracking-[0.18em] text-zinc-400">Fee Alerts</div>
+                  <div className={`mt-1 font-mono text-base ${psResult.anomaly_count > 0 ? "text-amber-300" : "text-emerald-300"}`}>
+                    {psResult.anomaly_count > 0 ? `${psResult.anomaly_count} (₹${Math.round(psResult.estimated_overcharge_inr)})` : "0 Clean"}
+                  </div>
+                </div>
+              </div>
+
+              {psResult.is_sample && (
+                <p className="text-[10px] uppercase tracking-[0.14em] text-zinc-500">
+                  Sample settlement data shown for zero-setup demo — upload any real CSV above or connect the webhook.
+                </p>
+              )}
+
+              {psResult.anomalies.map((a) => (
+                <div key={a.order_id} className="flex items-start gap-2.5 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3.5 py-2.5 text-xs text-amber-100">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
+                  <div>
+                    <span className="font-mono font-medium">{a.order_id}</span> — {a.reason}
+                  </div>
+                </div>
+              ))}
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  disabled={psPosting}
+                  onClick={() => void postPayoutToLedger()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#d6c3a5] px-4 py-2 text-xs font-medium text-black transition hover:bg-[#f4ead8] disabled:opacity-50"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  {psPosting ? "Posting..." : "Post to Khata Ledger"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void speakLine(psResult.spoken_summary, "Riya")}
+                  className="ghost-pill inline-flex items-center gap-1.5 px-3.5 py-2 text-[11px] uppercase tracking-[0.14em] text-[#f4ead8]"
+                >
+                  <Volume2 className="h-3.5 w-3.5 text-[#d6c3a5]" aria-hidden="true" />
+                  Hear Summary
+                </button>
+              </div>
+            </div>
+          )}
+
+          {psPostedMsg && (
+            <div className="rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3.5 py-2 text-xs text-emerald-200">
+              {psPostedMsg}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* MODULE 1: SCAM SHIELD */}
       {mode === "scam" && (
         <div className="space-y-4">
@@ -923,6 +1819,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
             <select
               value={scamScenario}
               onChange={(e) => setScamScenario(e.target.value)}
+              aria-label="Scam practice scenario"
               className="rounded-lg border border-white/15 bg-[#0c0c10] pl-3 pr-7 py-2 text-xs text-white focus:border-[#d6c3a5] focus:outline-none"
             >
               <option value="upi_collect">UPI Collect / Refund Trap</option>
@@ -1270,28 +2167,73 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
         </div>
       )}
 
-      {/* MODULE 3: DEBATE / NEGOTIATION ARENA */}
+      {/* MODULE 3: DEBATE / NEGOTIATION ARENA + CUSTOM AI ROLEPLAY */}
       {mode === "debate" && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <select
               value={arenaMode}
               onChange={(e) => setArenaMode(e.target.value)}
-              className="rounded-lg border border-white/15 bg-[#0c0c10] px-3 py-2 text-xs text-white focus:border-[#d6c3a5] focus:outline-none"
+              aria-label="Debate or roleplay mode"
+              className="rounded-lg border border-white/15 bg-[#0c0c10] pl-3 pr-7 py-2 text-xs text-white focus:border-[#d6c3a5] focus:outline-none"
             >
               <option value="customer_bargain">Tough Customer Bargaining</option>
               <option value="loan_pitch">Bank / Mudra Loan Pitch</option>
               <option value="mock_interview">Placement / Startup Mock</option>
+              <option value="custom">Custom AI Roleplay (Any Scenario)</option>
             </select>
             <button
               type="button"
-              onClick={startArena}
+              onClick={() => void startArena()}
               disabled={arenaBusy}
               className="rounded-lg border border-[#d6c3a5]/50 bg-[#d6c3a5]/15 px-4 py-2 text-xs font-medium text-[#f4ead8] hover:bg-[#d6c3a5]/25 disabled:opacity-50"
             >
-              Start Sparring
+              {arenaBusy ? "Starting..." : "Start Sparring"}
             </button>
           </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { label: "US Visa Interview", role: "Consular Visa Officer", scenario: "B1/B2 or F1 visa interview probing ties to India and funding." },
+              { label: "Investor Pitch", role: "Seed VC Partner", scenario: "Grilling traction, retention, moat, and unit economics." },
+              { label: "Angry Refund", role: "Upset Customer (Arjun)", scenario: "Demanding urgent refund on a delayed order without bad reviews." },
+              { label: "Salary Negotiation", role: "HR Director (Priya)", scenario: "Final offer negotiation defending higher base and ESOPs." },
+              { label: "Clinic OPD Desk", role: "Anxious Patient Relative", scenario: "Handling wait-time frustration and booking in calm language." },
+            ].map((p) => (
+              <button
+                key={p.label}
+                type="button"
+                onClick={() => {
+                  setArenaMode("custom");
+                  setArenaCustomRole(p.role);
+                  setArenaCustomScenario(p.scenario);
+                  void startArena({ mode_id: "custom", role: p.role, scenario: p.scenario });
+                }}
+                className="rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[10px] uppercase tracking-[0.12em] text-zinc-300 transition hover:border-[#d6c3a5]/60 hover:text-[#f4ead8]"
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+
+          {arenaMode === "custom" && (
+            <div className="grid gap-2.5 sm:grid-cols-[200px_1fr]">
+              <input
+                value={arenaCustomRole}
+                onChange={(e) => setArenaCustomRole(e.target.value)}
+                placeholder="Role (e.g. Seed VC Partner)"
+                aria-label="Custom roleplay counterpart role"
+                className="min-w-0 rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-xs text-white placeholder-zinc-500 focus:border-[#d6c3a5] focus:outline-none"
+              />
+              <input
+                value={arenaCustomScenario}
+                onChange={(e) => setArenaCustomScenario(e.target.value)}
+                placeholder="Scenario goal..."
+                aria-label="Custom roleplay scenario"
+                className="min-w-0 rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-xs text-white placeholder-zinc-500 focus:border-[#d6c3a5] focus:outline-none"
+              />
+            </div>
+          )}
 
           <div className="space-y-2.5">
             {arenaMessages.map((msg, idx) => (
@@ -1500,19 +2442,21 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
           <p className="text-xs font-light text-zinc-400">
             Gibberlink-inspired demo: two VoiceKhata agents start negotiating in Hindi, recognize each other, and switch to an audible dual-tone sync burst to reconcile the invoice.
           </p>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-[1fr_110px_auto]">
             <input
               value={syncItem}
               onChange={(e) => setSyncItem(e.target.value)}
               placeholder="Item description"
-              className="rounded-lg border border-white/15 bg-[#0c0c10] px-3 py-2 text-xs text-white focus:border-[#d6c3a5] focus:outline-none"
+              aria-label="Invoice item description"
+              className="min-w-0 rounded-lg border border-white/15 bg-[#0c0c10] px-3 py-2 text-xs text-white focus:border-[#d6c3a5] focus:outline-none"
             />
             <input
               value={syncAmount}
               onChange={(e) => setSyncAmount(e.target.value)}
               placeholder="Amount INR"
+              aria-label="Invoice amount in INR"
               type="number"
-              className="rounded-lg border border-white/15 bg-[#0c0c10] px-3 py-2 text-xs text-white focus:border-[#d6c3a5] focus:outline-none"
+              className="min-w-0 rounded-lg border border-white/15 bg-[#0c0c10] px-3 py-2 font-mono text-xs text-white focus:border-[#d6c3a5] focus:outline-none"
             />
             <button
               type="button"
@@ -1533,6 +2477,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
                       <span>{t.role}</span>
                       <button
                         type="button"
+                        aria-label={`Play dialogue line by ${t.role}`}
                         onClick={() => speakLine(t.text, t.speaker === "Kabir" ? "Kabir" : "Riya")}
                         className="text-zinc-400 hover:text-white"
                       >

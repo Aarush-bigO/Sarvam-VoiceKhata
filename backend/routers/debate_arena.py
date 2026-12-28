@@ -29,7 +29,7 @@ ARENA_MODES: dict[str, dict[str, Any]] = {
         "subtitle": "Defend your shop margin without losing a loyal buyer.",
         "opponent": "Bazaar Buyer (Rakesh)",
         "opening": (
-            "Bhaiya side wali dukaan mein yahi chawal aur tel 150 rupaye sasta mil raha hai. "
+            "Bhaiya side wale supplier se yahi package 150 rupaye sasta mil raha hai. "
             "Agar aap discount nahi doge toh main wahin se regular kharid lunga."
         ),
         "rebuttals": [
@@ -77,8 +77,44 @@ _STRUCTURE_RE = re.compile(r"\b(first|pehle|second|doosra|kyunki|because|therefo
 _ARENA_SESSIONS: dict[str, dict[str, Any]] = {}
 
 
+CUSTOM_ROLEPLAY_PRESETS: list[dict[str, str]] = [
+    {
+        "id": "visa_officer",
+        "label": "US Visa Interview",
+        "role": "Consular Visa Officer",
+        "scenario": "B1/B2 or F1 visa interview probing ties to India, funding, and study/travel intent.",
+    },
+    {
+        "id": "investor_pitch",
+        "label": "Investor Pitch",
+        "role": "Seed VC Partner",
+        "scenario": "Skeptical seed investor grilling traction, moat, unit economics, and why now.",
+    },
+    {
+        "id": "angry_refund",
+        "label": "Angry Customer Refund",
+        "role": "Upset Customer (Arjun)",
+        "scenario": "Customer demanding an urgent full refund on a delayed order without escalating to bad reviews.",
+    },
+    {
+        "id": "salary_neg",
+        "label": "Salary Negotiation",
+        "role": "HR Director (Priya)",
+        "scenario": "Final offer negotiation where candidate must defend higher base + ESOPs with concrete impact.",
+    },
+    {
+        "id": "opd_triage",
+        "label": "Clinic OPD Desk",
+        "role": "Anxious Patient Family Member",
+        "scenario": "Calm multilingual clinic front-desk triage handling wait-time frustration and slot booking.",
+    },
+]
+
+
 class ArenaStartReq(BaseModel):
-    mode_id: Literal["customer_bargain", "loan_pitch", "mock_interview"] = "customer_bargain"
+    mode_id: Literal["customer_bargain", "loan_pitch", "mock_interview", "custom"] = "customer_bargain"
+    custom_role: Optional[str] = Field(default=None, max_length=80)
+    custom_scenario: Optional[str] = Field(default=None, max_length=300)
 
 
 class ArenaTurnReq(BaseModel):
@@ -171,31 +207,68 @@ def list_modes():
             }
             for m in ARENA_MODES.values()
         ],
+        "custom_presets": CUSTOM_ROLEPLAY_PRESETS,
         "tts": get_sarvam_status(),
     }
 
 
 @router.post("/start")
-def start_arena(req: ArenaStartReq):
+async def start_arena(req: ArenaStartReq):
     if len(_ARENA_SESSIONS) > 100:
         oldest = sorted(_ARENA_SESSIONS.items(), key=lambda kv: kv[1]["updated_at"])[:25]
         for k, _ in oldest:
             _ARENA_SESSIONS.pop(k, None)
-    mode = ARENA_MODES[req.mode_id]
+
+    if req.mode_id == "custom":
+        role = (req.custom_role or "Expert Counterpart").strip()
+        scenario = (req.custom_scenario or "A realistic high-stakes spoken negotiation.").strip()
+        mode = {
+            "id": "custom",
+            "title": role,
+            "opponent": role,
+            "subtitle": scenario,
+            "opening": f"Chaliye shuru karte hain. Main {role} hoon — {scenario} Pehle apna point clearly rakhiye.",
+            "rebuttals": [
+                "Interesting point — par iska exact number ya real proof kya hai?",
+                "Agar main isko abhi reject kar doon toh aapka next best option kya hoga?",
+                "Fair enough. Ek crisp closing line mein deal ya decision close kijiye.",
+            ],
+        }
+        opening_llm = await sarvam_chat_completion(
+            [
+                {
+                    "role": "system",
+                    "content": (
+                        f"You are {role}. Scenario: {scenario}. "
+                        "Open the roleplay in natural spoken Hinglish or English (1-2 crisp, realistic sentences, no markdown)."
+                    ),
+                },
+                {"role": "user", "content": "Start the conversation."},
+            ],
+            temperature=0.65,
+            max_tokens=110,
+            timeout_s=7.0,
+        )
+        opening = opening_llm or mode["opening"]
+    else:
+        mode = ARENA_MODES[req.mode_id]
+        opening = mode["opening"]
+
     sid = uuid.uuid4().hex[:12]
     _ARENA_SESSIONS[sid] = {
         "id": sid,
         "mode_id": req.mode_id,
+        "mode_meta": mode,
         "turn": 0,
         "user_turns": [],
-        "history": [{"speaker": "opponent", "text": mode["opening"]}],
+        "history": [{"speaker": "opponent", "text": opening}],
         "updated_at": time.time(),
     }
     return {
         "session_id": sid,
         "mode": {"id": mode["id"], "title": mode["title"], "opponent": mode["opponent"]},
         "persona_id": "Debater",
-        "reply": mode["opening"],
+        "reply": opening,
         "round": 1,
     }
 
@@ -205,7 +278,7 @@ async def arena_turn(req: ArenaTurnReq):
     session = _ARENA_SESSIONS.get(req.session_id)
     if not session:
         raise HTTPException(status_code=404, detail="Arena session not found. Start a new match.")
-    mode = ARENA_MODES[session["mode_id"]]
+    mode = session.get("mode_meta") or ARENA_MODES[session["mode_id"]]
     user_text = req.user_text.strip()
     session["user_turns"].append(user_text)
     if req.duration_s:

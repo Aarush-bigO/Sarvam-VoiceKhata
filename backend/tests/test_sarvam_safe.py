@@ -17,9 +17,11 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
+import live_world  # noqa: E402
 import sarvam_llm  # noqa: E402
 import sarvam_tts  # noqa: E402
-from routers import agent_handshake, beta_eval, debate_arena, roz_care, scam_shield, whatsapp  # noqa: E402
+from routers import agent_handshake, beta_eval, debate_arena, platform_sync, roz_care, scam_shield, translate_bridge, voice_studio, whatsapp  # noqa: E402
+import sarvam_translate  # noqa: E402
 
 
 class TestSarvamSafeGuards(unittest.TestCase):
@@ -118,7 +120,7 @@ class TestSarvamSafeGuards(unittest.TestCase):
         self.assertEqual(safe["protected_inr"], 50000)
 
     def test_debate_roz_and_handshake(self) -> None:
-        a = debate_arena.start_arena(debate_arena.ArenaStartReq(mode_id="loan_pitch"))
+        a = asyncio.run(debate_arena.start_arena(debate_arena.ArenaStartReq(mode_id="loan_pitch")))
         t = asyncio.run(
             debate_arena.arena_turn(
                 debate_arena.ArenaTurnReq(
@@ -129,6 +131,18 @@ class TestSarvamSafeGuards(unittest.TestCase):
             )
         )
         self.assertGreater(t["scorecard"]["wpm"], 0)
+
+        custom = asyncio.run(
+            debate_arena.start_arena(
+                debate_arena.ArenaStartReq(
+                    mode_id="custom",
+                    custom_role="Seed VC Partner",
+                    custom_scenario="Series A traction grilling",
+                )
+            )
+        )
+        self.assertEqual(custom["mode"]["title"], "Seed VC Partner")
+        self.assertTrue(custom["reply"])
 
         rc = asyncio.run(
             roz_care.generate_care_message(
@@ -188,6 +202,94 @@ class TestSarvamSafeGuards(unittest.TestCase):
         crit_safe = safe["evaluation_criteria"]
         self.assertEqual(len(crit_safe), 3)
         self.assertTrue(all(c["result"] == "success" for c in crit_safe))
+
+    def test_business_text_normalizer_and_speaker_upgrade(self) -> None:
+        cleaned = sarvam_tts._clean_text_for_tts(
+            "Invoice #204 mein HSN 1006 basmati chawal par 5% GST laga hai — GSTR-3B ke liye ready."
+        )
+        self.assertIn("number 204", cleaned)
+        self.assertNotIn("#204", cleaned)
+        self.assertIn("HSN 1 0 0 6", cleaned)
+        self.assertIn("GSTR 3B", cleaned)
+
+        self.assertEqual(
+            sarvam_tts._resolve_conversational_speaker("meera", "hi-IN", "sanchita_hi_assistant", persona_id="Riya"),
+            "sanchita_hi_assistant",
+        )
+        self.assertEqual(
+            sarvam_tts._resolve_conversational_speaker("pavithra", "en-IN", "ishita_enhi_companion", persona_id="Chetana"),
+            "ishita_enhi_companion",
+        )
+        self.assertEqual(
+            sarvam_tts._resolve_conversational_speaker("maitreyi", "hi-IN", "shreya_hi_conversational", persona_id="Meera"),
+            "shreya_hi_conversational",
+        )
+        self.assertEqual(
+            sarvam_tts._resolve_conversational_speaker("amartya", "hi-IN", "shalini_hi_companion", persona_id="Kalpana"),
+            "shalini_hi_companion",
+        )
+        self.assertEqual(
+            sarvam_tts._resolve_conversational_speaker("meera", "bn-IN", "Available speakers: roopa_bn_conversational"),
+            "roopa_bn_conversational",
+        )
+        self.assertEqual(
+            sarvam_tts._resolve_conversational_speaker("arvind", "hi-IN", "Available speakers: kabir_hi_conversational", persona_id="Kabir"),
+            "kabir_hi_conversational",
+        )
+
+    def test_translate_bridge_guards_and_fallback(self) -> None:
+        self.assertEqual(sarvam_translate._normalize_lang_code("or-IN"), "od-IN")
+        self.assertTrue(sarvam_translate._is_safe_https_url("https://api.sarvam.ai/translate"))
+        self.assertFalse(sarvam_translate._is_safe_https_url("http://insecure.example/translate"))
+        st = translate_bridge.translate_status()
+        self.assertGreaterEqual(len(st["presets"]), 5)
+        self.assertGreaterEqual(len(st["languages"]), 10)
+        fb = asyncio.run(
+            sarvam_translate.translate_text_sarvam(
+                "Namaste! Bill paid.", "ta-IN", preset_id="bill_paid"
+            )
+        )
+        self.assertTrue(fb["translated_text"])
+
+    def test_platform_sync_csv_and_fee_anomaly_detection(self) -> None:
+        sample = platform_sync.run_sample_settlement(platform_sync.SampleReq(platform_id="swiggy"))
+        self.assertTrue(sample["is_sample"])
+        self.assertEqual(sample["order_count"], 4)
+        self.assertGreaterEqual(sample["anomaly_count"], 1)
+        self.assertGreater(sample["estimated_overcharge_inr"], 0)
+
+        csv_txt = "order_id,gross,commission,gst,tcs\nORD-1,1000,200,36,10\nORD-2,1000,300,54,10\n"
+        rec = platform_sync.reconcile_csv_text(
+            platform_sync.CsvTextReq(platform_id="zomato", csv_text=csv_txt)
+        )
+        self.assertFalse(rec["is_sample"])
+        self.assertEqual(rec["gross_sales"], 2000.0)
+        self.assertEqual(rec["anomaly_count"], 1)
+        self.assertEqual(rec["anomalies"][0]["order_id"], "ORD-2")
+
+    def test_live_world_city_extractor(self) -> None:
+        self.assertEqual(live_world._extract_city("Aaj Bhopal ka weather kaisa hai?"), "Bhopal")
+        self.assertEqual(live_world._extract_city("What is the weather in Mumbai today?"), "Mumbai")
+
+    def test_all_nine_cast_voices_are_unique_and_registered(self) -> None:
+        import main
+
+        avatars = ["Riya", "Chetana", "Kabir", "Meera", "Kalpana"]
+        suite_cast = ["Scammer", "Coach", "Narrator", "Debater"]
+        all_roles = avatars + suite_cast
+        for role in all_roles:
+            self.assertIn(role, main.PERSONA_TTS_PROFILES)
+            self.assertIn(role, sarvam_tts.PERSONA_CONVERSATIONAL_MAP)
+        voices = [sarvam_tts.PERSONA_CONVERSATIONAL_MAP[r] for r in all_roles]
+        self.assertEqual(len(voices), len(set(voices)), "Every cast character must have a unique voice")
+
+    def test_voice_studio_cast_and_modes_endpoints(self) -> None:
+        cast_resp = voice_studio.list_studio_cast()
+        self.assertEqual(len(cast_resp["cast"]), 9)
+        self.assertGreaterEqual(len(cast_resp["languages"]), 10)
+        self.assertIn("[warm]", cast_resp["audio_tags"])
+        modes_resp = debate_arena.list_modes()
+        self.assertGreaterEqual(len(modes_resp["custom_presets"]), 5)
 
 
 if __name__ == "__main__":

@@ -334,6 +334,16 @@ export function preloadCharacterGreetings() {
   if (typeof window === "undefined" || greetingsPreloaded) return;
   greetingsPreloaded = true;
   void (async () => {
+    try {
+      const h = await fetch(`${API_BASE}/api/health`);
+      if (h.ok) {
+        const hd = await h.json();
+        // Never burn paid Sarvam TTS credits eagerly on initial page load
+        if (hd?.sarvam_tts?.configured) return;
+      }
+    } catch {
+      return;
+    }
     for (const persona of AVATAR_PERSONAS) {
       const cacheKey = `${persona.id}::${persona.voice.greeting.trim()}`;
       if (clientTtsAudioCache.has(cacheKey)) continue;

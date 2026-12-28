@@ -61,7 +61,7 @@ interface BentoTabsProps {
   onToggleAgent: (slug: string, nextStatus: "active" | "paused") => void;
   onTriggerHeartbeat: (slug: string) => void;
   onResetAgentBudget: (slug: string, currentCap: number) => void;
-  initialSarvamMode?: "eval" | "scam" | "drama" | "debate" | "whatsapp" | "roz" | "sync";
+  initialSarvamMode?: "eval" | "studio" | "scam" | "translate" | "payouts" | "drama" | "debate" | "whatsapp" | "roz" | "sync";
   onSpeakToAvatar?: (
     text: string,
     opts?: { personaId?: string; mood?: "happy" | "neutral" | "thinking" | "alert"; gesture?: "namaste" | "ok" | "think" | "wave" }
@@ -402,38 +402,55 @@ export function BentoTabs({
               Loading Model
             </div>
           ) : (
-            <svg
-              viewBox="0 0 600 150"
-              role="img"
-              aria-labelledby="forecast-svg-title forecast-svg-desc"
-              className="h-44 w-full"
-            >
-              <title id="forecast-svg-title">30-Day Projected Cash Balance</title>
-              <desc id="forecast-svg-desc">
-                Range {formatINR(minBal)} to {formatINR(maxBal)}
-              </desc>
-              <polyline
-                fill="none"
-                stroke="#d6c3a5"
-                strokeWidth="2"
-                strokeLinejoin="round"
-                points={points}
-              />
-            </svg>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between font-mono text-[10px] text-zinc-400 tabular-nums">
+                <span>Peak {formatINR(maxBal)}</span>
+                <span>Low {formatINR(minBal)}</span>
+              </div>
+              <svg
+                viewBox="0 0 600 150"
+                role="img"
+                aria-labelledby="forecast-svg-title forecast-svg-desc"
+                className="h-44 w-full"
+              >
+                <title id="forecast-svg-title">30-Day Projected Cash Balance</title>
+                <desc id="forecast-svg-desc">
+                  Range {formatINR(minBal)} to {formatINR(maxBal)}
+                </desc>
+                <polyline
+                  fill="none"
+                  stroke="#d6c3a5"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                  points={points}
+                />
+              </svg>
+            </div>
           )}
 
           {days.some((d) => d.festival) && (
             <div className="mt-3 flex flex-wrap gap-2">
-              {days
-                .filter((d) => d.festival)
-                .map((d) => (
-                  <span
-                    key={d.day}
-                    className="rounded-full border border-white/15 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-300"
-                  >
-                    {d.date || d.day} · {d.festival}
-                  </span>
-                ))}
+              {(() => {
+                const groups = new Map<string, typeof days>();
+                for (const d of days) {
+                  if (!d.festival) continue;
+                  const arr = groups.get(d.festival) || [];
+                  arr.push(d);
+                  groups.set(d.festival, arr);
+                }
+                return Array.from(groups.values()).map((arr) => {
+                  // Pick the center/peak festival day (e.g. 14 Jan for 13-15 window, 31 Dec for 30-31)
+                  const peak = arr.length === 2 ? arr[1] : arr[Math.floor(arr.length / 2)];
+                  return (
+                    <span
+                      key={peak.day}
+                      className="rounded-full border border-white/15 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-300"
+                    >
+                      {peak.date || peak.day} · {peak.festival}
+                    </span>
+                  );
+                });
+              })()}
             </div>
           )}
           {(forecast?.crunch_warnings?.length ?? 0) > 0 && (

@@ -269,7 +269,7 @@ def detect_ledger_anomalies(entries: list[LedgerEntry], customers: list[Customer
                     "entry_id": e.id,
                     "customer": e.customer_name,
                     "amount": amt,
-                    "detail": f"Logged at {ist_hour:02d}:00 IST outside shop hours",
+                    "detail": f"Logged at {ist_hour:02d}:00 IST outside business hours",
                 })
 
         if amt >= 10000 and amt % 1000 == 0 and etype in ("expense", "credit"):
@@ -482,6 +482,58 @@ async def solve_universal_prompt(
     math_ans = solve_math_and_finance(text)
     if math_ans:
         return math_ans
+
+    # 0A-LIVE. Real-time internet context (Weather, Crypto, Breaking News) synthesized by Sarvam 105B
+    from live_world import fetch_wiki_search_snippet, resolve_live_world_context
+    from universal_brain import _try_optional_llm_answer
+
+    live_ctx = await resolve_live_world_context(text)
+    if live_ctx:
+        if os.getenv("SARVAM_API_KEY", "").strip() or os.getenv("GROQ_API_KEY", "").strip():
+            grounded_prompt = (
+                f"User asked: {text}\n"
+                f"Real-time web fact ({live_ctx['source']}): {live_ctx['context']}\n"
+                "Answer directly using these exact live numbers/facts in 2 crisp spoken sentences."
+            )
+            llm_reply = await _try_optional_llm_answer(grounded_prompt, persona_id, stats)
+            if llm_reply:
+                return {
+                    "domain": "live_web",
+                    "response": llm_reply,
+                    "data": {"source": live_ctx["source"], "persona_id": meta["name"], **(live_ctx.get("raw") or {})},
+                }
+        return {
+            "domain": "live_web",
+            "response": live_ctx["fallback_reply"],
+            "data": {"source": live_ctx["source"], "persona_id": meta["name"], **(live_ctx.get("raw") or {})},
+        }
+
+    # 0A-LLM. Open-ended advice, strategy, drafting, reasoning or factual world questions
+    _open_ended_cues = (
+        "kaise", "how to", "how do i", "how can i", "why ", "kyu ", "kyun ",
+        "advice", "strategy", "ideas", "suggest", "recommend", "draft", "write ",
+        "likh", "compose", "explain", "samjhao", "double", "grow", "increase",
+        "badhao", "improve", "kya karu", "kya karoon", "bataiye", "sample message",
+        "who is", "what is", "where is", "when is", "tell me about", "kaun hai", "kya hai",
+    )
+    if (os.getenv("SARVAM_API_KEY", "").strip() or os.getenv("GROQ_API_KEY", "").strip()) and any(
+        cue in q for cue in _open_ended_cues
+    ):
+        wiki_hint = None
+        if any(cue in q for cue in ("who is", "what is", "where is", "when is", "tell me about", "kaun hai", "kya hai")):
+            wiki_hint = await fetch_wiki_search_snippet(text)
+        prompt_for_llm = (
+            f"User asked: {text}\nLive reference ({wiki_hint['source']}): {wiki_hint['context']}\nAnswer concisely in 2 crisp spoken sentences."
+            if wiki_hint
+            else text
+        )
+        live_reply = await _try_optional_llm_answer(prompt_for_llm, persona_id, stats)
+        if live_reply:
+            return {
+                "domain": "live_web" if wiki_hint else "ai",
+                "response": live_reply,
+                "data": {"source": wiki_hint["source"] if wiki_hint else "sarvam-105b-conversations", "persona_id": meta["name"]},
+            }
 
     # 0B. Explicit Persona Identity & Role ("who are you?", "introduce yourself")
     if any(p in q for p in ("who are you", "your name", "tum kaun", "aap kaun", "kaun bol", "introduce yourself", "about yourself")):

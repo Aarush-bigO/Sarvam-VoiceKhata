@@ -20,6 +20,7 @@ from typing import Any, Optional
 from urllib.parse import quote
 
 import httpx
+from sarvam_llm import sarvam_chat_completion
 
 IST = timezone(timedelta(hours=5, minutes=30))
 
@@ -442,33 +443,25 @@ async def fetch_open_world_knowledge(query: str) -> Optional[str]:
 
 
 async def _try_optional_llm_answer(text: str, persona_id: str, stats: dict[str, Any]) -> Optional[str]:
-    """Use connected Groq/Gemini/OpenAI key if configured; returns None cleanly in Zero-Key mode."""
-    groq_key = os.getenv("GROQ_API_KEY", "").strip()
-    if not groq_key:
-        return None
+    """Use Sarvam Chat LLM (sarvam-105b-conversations) first, Groq fallback, or None in Zero-Key mode."""
     meta = _persona_meta(persona_id)
     sys_msg = (
-        f"You are {meta['name']}, {meta['role']} at VoiceKhata. Respond concisely in natural spoken Hinglish/English "
-        f"(2 to 3 crisp sentences, no markdown stars or tables, friendly human tone). "
-        f"Current store stats: Sales ₹{int(stats.get('total_sales_today', 0))}, "
-        f"Pending Udhaar ₹{int(stats.get('total_outstanding', 0))}, PayScore {stats.get('payscore', {}).get('score', 76)}/100."
+        f"You are {meta['name']}, {meta['role']} at VoiceKhata (India's voice OS for small businesses & families). "
+        f"Reply concisely in natural spoken Hinglish or English matching the user's language "
+        f"(2 to 3 crisp sentences, no markdown stars, no bullet lists, friendly human tone). "
+        f"Live ledger snapshot (ONLY mention if the user asks about their business, finances, sales, expenses, or udhaar): "
+        f"Sales ₹{int(stats.get('total_sales_today', 0)):,}, "
+        f"Expenses ₹{int(stats.get('total_expense_today', 0)):,}, "
+        f"Pending Udhaar ₹{int(stats.get('total_outstanding', 0)):,}, "
+        f"PayScore {stats.get('payscore', {}).get('score', 76)}/100."
     )
-    try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            resp = await client.post(
-                "https://api.groq.com/openai/v1/chat/completions",
-                headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"},
-                json={
-                    "model": os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
-                    "messages": [{"role": "system", "content": sys_msg}, {"role": "user", "content": text}],
-                    "temperature": 0.4,
-                    "max_tokens": 220,
-                },
-            )
-            resp.raise_for_status()
-            return resp.json()["choices"][0]["message"]["content"].strip()
-    except Exception:
-        return None
+    return await sarvam_chat_completion(
+        [{"role": "system", "content": sys_msg}, {"role": "user", "content": text}],
+        session_id=f"vk-stage-{persona_id.lower()}",
+        temperature=0.55,
+        max_tokens=220,
+        timeout_s=8.0,
+    )
 
 
 async def answer_general_or_world_prompt(

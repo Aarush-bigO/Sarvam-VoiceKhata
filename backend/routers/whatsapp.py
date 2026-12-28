@@ -39,10 +39,11 @@ def whatsapp_status():
     }
 
 
-KIRANA_KEYTERMS = [
-    "udhaar", "vasooli", "GSTR-3B", "UPI", "OTP", "MPIN", "digital arrest",
-    "atta", "chawal", "tel", "cheeni", "ghee", "daal", "sabun", "khata",
-    "Sharma", "Ramesh", "Verma", "Gupta", "rupaye", "baki", "jama",
+SMB_KEYTERMS = [
+    "udhaar", "vasooli", "GSTR-3B", "HSN", "GSTIN", "IFSC", "UPI", "OTP", "MPIN",
+    "digital arrest", "khata", "invoice", "settlement", "payout", "Swiggy", "Zomato",
+    "Blinkit", "Razorpay", "medicine", "prescription", "appointment", "retainer",
+    "rupaye", "baki", "jama", "order", "restock",
 ]
 
 
@@ -64,7 +65,7 @@ async def _transcribe_with_sarvam_or_groq(
                             "language_code": safe_lang,
                             "model": os.getenv("SARVAM_STT_MODEL", "saaras:v4"),
                             "with_diarization": "false",
-                            "keyterms": ",".join(KIRANA_KEYTERMS),
+                            "keyterms": ",".join(SMB_KEYTERMS),
                         },
                         files={"file": (filename, audio_bytes, "audio/ogg")},
                     )
