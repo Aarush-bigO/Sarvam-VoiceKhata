@@ -65,7 +65,7 @@ export function InvoiceModal({ invoice, onClose }: InvoiceModalProps) {
   const copyWhatsAppBill = async () => {
     if (!invoice) return;
     const text =
-      `*${invoice.shop_name}* — GST Bill #${invoice.invoice_number}\n` +
+      `*${invoice.shop_name}* | GST Bill #${invoice.invoice_number}\n` +
       `Customer: ${invoice.customer_name}\n` +
       `Items: ${invoice.item_description} (HSN ${invoice.hsn_code})\n` +
       `Taxable: ${formatINR(invoice.taxable_value)} | CGST+SGST (${invoice.gst_rate}%): ${formatINR(invoice.cgst + invoice.sgst)}\n` +

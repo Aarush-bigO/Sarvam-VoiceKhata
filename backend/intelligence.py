@@ -17,7 +17,7 @@ import math
 import os
 import re
 import time
-from collections import defaultdict
+from collections import OrderedDict, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
@@ -107,8 +107,28 @@ telemetry = TelemetryTracker()
 _BANDIT_KV_KEY = "thompson_udhaar_bandit_v1"
 _collector_cache: Optional[ThompsonSamplingCollector] = None
 
-_EXTERNAL_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+_EXTERNAL_CACHE: OrderedDict[str, tuple[float, dict[str, Any]]] = OrderedDict()
+_EXTERNAL_CACHE_MAX = 256
 _CACHE_TTL_SEC = 600.0
+
+
+def _ext_cache_get(key: str, now: float) -> Optional[dict[str, Any]]:
+    entry = _EXTERNAL_CACHE.get(key)
+    if not entry:
+        return None
+    ts, value = entry
+    if now - ts >= _CACHE_TTL_SEC:
+        _EXTERNAL_CACHE.pop(key, None)
+        return None
+    _EXTERNAL_CACHE.move_to_end(key)
+    return value
+
+
+def _ext_cache_set(key: str, now: float, value: dict[str, Any]) -> None:
+    _EXTERNAL_CACHE[key] = (now, value)
+    _EXTERNAL_CACHE.move_to_end(key)
+    while len(_EXTERNAL_CACHE) > _EXTERNAL_CACHE_MAX:
+        _EXTERNAL_CACHE.popitem(last=False)
 
 
 def get_provider_matrix() -> dict[str, Any]:
@@ -367,11 +387,10 @@ async def verify_ifsc_live(ifsc_code: str) -> dict[str, Any]:
 
     cache_key = f"ifsc:{cleaned}"
     now = time.time()
-    if cache_key in _EXTERNAL_CACHE:
-        ts, cached = _EXTERNAL_CACHE[cache_key]
-        if now - ts < _CACHE_TTL_SEC:
-            telemetry.external_cache_hits += 1
-            return {**cached, "cached": True}
+    cached = _ext_cache_get(cache_key, now)
+    if cached is not None:
+        telemetry.external_cache_hits += 1
+        return {**cached, "cached": True}
 
     url = f"https://ifsc.razorpay.com/{cleaned}"
     try:
@@ -390,7 +409,7 @@ async def verify_ifsc_live(ifsc_code: str) -> dict[str, Any]:
                     "upi_enabled": bool(data.get("UPI", True)),
                     "imps_enabled": bool(data.get("IMPS", True)),
                 }
-                _EXTERNAL_CACHE[cache_key] = (now, result)
+                _ext_cache_set(cache_key, now, result)
                 return result
     except Exception:
         pass
@@ -412,11 +431,10 @@ async def fetch_live_fx_inr() -> dict[str, Any]:
     """Fetch live USD/INR reference rate via Open Exchange API with TTL cache & offline fallback."""
     cache_key = "fx:USD_INR"
     now = time.time()
-    if cache_key in _EXTERNAL_CACHE:
-        ts, cached = _EXTERNAL_CACHE[cache_key]
-        if now - ts < _CACHE_TTL_SEC:
-            telemetry.external_cache_hits += 1
-            return {**cached, "cached": True}
+    cached = _ext_cache_get(cache_key, now)
+    if cached is not None:
+        telemetry.external_cache_hits += 1
+        return {**cached, "cached": True}
 
     try:
         async with httpx.AsyncClient(timeout=2.5) as client:
@@ -433,7 +451,7 @@ async def fetch_live_fx_inr() -> dict[str, Any]:
                         "sgd_inr": round(float(rates["INR"]) / max(0.01, float(rates.get("SGD", 1.34))), 2),
                         "updated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
                     }
-                    _EXTERNAL_CACHE[cache_key] = (now, result)
+                    _ext_cache_set(cache_key, now, result)
                     return result
     except Exception:
         pass

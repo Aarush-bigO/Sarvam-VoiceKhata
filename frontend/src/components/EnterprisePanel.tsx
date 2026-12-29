@@ -218,7 +218,7 @@ export function EnterprisePanel({ syncVersion = 0 }: EnterprisePanelProps) {
         <div className="divide-y divide-white/[0.06]">
           {bandits.length === 0 ? (
             <div className="p-4 text-[11px] font-light text-zinc-500">
-              Zero overdue accounts — bandit awaiting next credit cycle.
+              Zero overdue accounts. Waiting for the next credit cycle.
             </div>
           ) : (
             bandits.map((b) => (

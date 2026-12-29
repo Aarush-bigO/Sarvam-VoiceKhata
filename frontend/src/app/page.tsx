@@ -629,7 +629,7 @@ export default function VoiceKhataPage() {
         }
         const nextQueue = enqueueOfflineVoice(text, language);
         setOfflineCount(nextQueue.length);
-        showToast("Backend unreachable — queued locally for auto-sync.", "info");
+        showToast("Backend unreachable. Queued locally for auto-sync.", "info");
       }
     },
     [language, loadAllData, maybeSpeak, showToast, triggerAvatarReaction]
@@ -685,7 +685,7 @@ export default function VoiceKhataPage() {
       stopMicMeter();
       setStage("idle");
       if (ev.error === "not-allowed") {
-        showToast("Microphone permission denied — allow mic access or type below.", "error");
+        showToast("Microphone permission denied. Allow mic access or type below.", "error");
       } else if (ev.error === "audio-capture") {
         showToast("No microphone hardware detected.", "error");
       }
@@ -789,7 +789,7 @@ export default function VoiceKhataPage() {
       showToast("Entry deleted & balances recalculated.", "info");
       await loadAllData();
     } catch {
-      showToast("Failed to delete entry — check backend connection.", "error");
+      showToast("Failed to delete entry. Check backend connection.", "error");
     }
   };
 
@@ -1091,6 +1091,20 @@ export default function VoiceKhataPage() {
               setTranscript("");
               setParsed(null);
               setLastVoiceReply("");
+            }}
+            onOpenModelTarget={(target) => {
+              if (target.focusVoiceBar) {
+                setDrawerOpen(false);
+                window.setTimeout(() => voiceInputRef.current?.focus(), 120);
+                return;
+              }
+              if (target.mode) {
+                setInitialSarvamMode(target.mode);
+              }
+              if (target.tab) {
+                setActiveTab(target.tab);
+                setDrawerOpen(true);
+              }
             }}
           />
         </main>

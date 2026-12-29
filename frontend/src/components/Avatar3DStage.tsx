@@ -12,6 +12,7 @@ import {
   CAMERA_VIEWS,
   romanizeForLipSync,
 } from "@/lib/avatar/avatarConfig";
+import { ModelsShowcase, type ModelTarget } from "./ModelsShowcase";
 import type { VoiceStage } from "@/lib/types";
 
 // True 3D camera framing so avatars stay balanced and clear the bottom dock on Head / Upper / Mid / Full
@@ -37,6 +38,7 @@ interface Avatar3DStageProps {
   onPersonaChange?: (id: string) => void;
   onHearCharacter?: (id: string) => void;
   onSwitchToWaveform?: () => void;
+  onOpenModelTarget?: (target: ModelTarget) => void;
 }
 
 export function Avatar3DStage({
@@ -46,6 +48,7 @@ export function Avatar3DStage({
   onPersonaChange,
   onHearCharacter,
   onSwitchToWaveform,
+  onOpenModelTarget,
 }: Avatar3DStageProps) {
   const characterSelectId = useId();
   const studioPopoverId = useId();
@@ -257,6 +260,25 @@ export function Avatar3DStage({
     }
   }, [reaction, loading, mirrorGesture]);
 
+  const isPausedMotionRef = useRef<boolean>(false);
+  isPausedMotionRef.current = isPausedMotion;
+
+  // Auto-pause background WebGL 3D avatar while the opaque full-page Models Showcase covers the viewport
+  useEffect(() => {
+    const onShowcase = (ev: Event) => {
+      const head = headRef.current;
+      if (!head) return;
+      const open = Boolean((ev as CustomEvent<{ open?: boolean }>).detail?.open);
+      if (open) {
+        head.stop();
+      } else if (!isPausedMotionRef.current) {
+        head.start();
+      }
+    };
+    window.addEventListener("voicekhata:showcase-open", onShowcase);
+    return () => window.removeEventListener("voicekhata:showcase-open", onShowcase);
+  }, []);
+
   const handleToggleMotion = () => {
     const head = headRef.current;
     if (!head) return;
@@ -386,6 +408,8 @@ export function Avatar3DStage({
                 <span className="hidden sm:inline">{activePersona.voice.voiceLabel.split(" ")[0]}</span>
               </button>
             )}
+
+            <ModelsShowcase onOpenModelTarget={onOpenModelTarget} />
           </div>
           {!loading && !loadError && (
             <span className="pl-2 font-mono text-[9px] uppercase tracking-[0.28em] text-zinc-500">
@@ -601,7 +625,7 @@ export function Avatar3DStage({
       {loadError && (
         <div
           role="alert"
-          className="fixed bottom-28 left-1/2 z-30 -translate-x-1/2 rounded-full border border-white/20 bg-black/80 px-4 py-1.5 text-xs text-zinc-300 backdrop-blur-xl"
+          className="fixed left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/20 bg-black/80 px-4 py-1.5 text-xs text-zinc-300 backdrop-blur-xl"
         >
           {loadError}
         </div>

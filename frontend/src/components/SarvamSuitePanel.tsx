@@ -361,7 +361,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
         setStudioTakes((prev) => [take, ...prev].slice(0, 3));
         refreshTelemetry();
       } else {
-        setStudioNote(d.engine_label || "Fallback mode — previewing via browser speech.");
+        setStudioNote(d.engine_label || "Fallback mode: previewing via browser speech.");
         void speakLine(studioText, studioPersona);
       }
     } finally {
@@ -391,7 +391,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
         stream.getTracks().forEach((t) => t.stop());
         const blob = new Blob(interpChunksRef.current, { type: mimeType });
         if (blob.size < 200) {
-          setInterpErr("Recording too short — hold/speak for at least 1 second.");
+          setInterpErr("Recording too short. Hold or speak for at least 1 second.");
           return;
         }
         setInterpBusy(true);
@@ -442,7 +442,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
       rec.start();
       setInterpRecording(true);
     } catch {
-      setInterpErr("Microphone permission denied — allow mic access to use Live Interpreter.");
+      setInterpErr("Microphone permission denied. Allow mic access to use Live Interpreter.");
     }
   };
 
@@ -659,6 +659,15 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
       } catch {
         // Ignore cleanup errors
       }
+      if (activeAudioRef.current) {
+        try {
+          activeAudioRef.current.audio.pause();
+          URL.revokeObjectURL(activeAudioRef.current.url);
+        } catch {
+          // Ignore cleanup errors
+        }
+        activeAudioRef.current = null;
+      }
     };
   }, []);
 
@@ -743,9 +752,20 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
   const [dramaTopic, setDramaTopic] = useState("");
   const [dramaPasteText, setDramaPasteText] = useState("");
   const [dramaFile, setDramaFile] = useState<File | null>(null);
-  const [dramaTitle, setDramaTitle] = useState("Aaj Ka Business — Evening Wrap");
+  const [dramaTitle, setDramaTitle] = useState("Aaj Ka Business: Evening Wrap");
   const [dramaLines, setDramaLines] = useState<DramaLine[]>([]);
   const [dramaAudioUrl, setDramaAudioUrl] = useState<string | null>(null);
+  const dramaAudioUrlRef = useRef<string | null>(null);
+  useEffect(() => {
+    dramaAudioUrlRef.current = dramaAudioUrl;
+  }, [dramaAudioUrl]);
+  useEffect(() => {
+    return () => {
+      if (dramaAudioUrlRef.current) {
+        URL.revokeObjectURL(dramaAudioUrlRef.current);
+      }
+    };
+  }, []);
   const [dramaMeta, setDramaMeta] = useState<string>("");
   const [dramaBusy, setDramaBusy] = useState(false);
   const [regenIdx, setRegenIdx] = useState<number | null>(null);
@@ -866,10 +886,12 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
       ...dramaLines.map((l) => `${l.speaker} (${l.emotion}): ${l.text}`),
     ].join("\n");
     const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
+    a.href = url;
     a.download = "voicekhata-radio-drama.txt";
     a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   // ── Module 3: Debate / Negotiation Arena ───────────────────────────
@@ -1096,10 +1118,12 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
     const d = await r.json();
     if (d?.markdown) {
       const blob = new Blob([d.markdown], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
+      a.href = url;
       a.download = d.filename || "sarvam-beta-eval-report.md";
       a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
   };
 
@@ -1181,7 +1205,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
       {creditsExhausted && (
         <div className="flex items-center gap-2 rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          Sarvam credits exhausted (HTTP 402) — fallback voice active so calls never go silent.
+          Sarvam credits exhausted (HTTP 402). Fallback voice is active so calls never go silent.
         </div>
       )}
 
@@ -1356,7 +1380,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-light text-zinc-400 min-w-0 flex-1">
               Test <span className="text-[#d6c3a5]">Sarvam&apos;s latest TTS model</span> at{" "}
-              <strong className="text-white">{sampleRate / 1000} kHz</strong> across 13 Indic/BFSI/tts-general-benchmark stress cases — tag errors &amp; export a structured Markdown report.
+              <strong className="text-white">{sampleRate / 1000} kHz</strong> across 13 Indic/BFSI/tts-general-benchmark stress cases. Tag errors &amp; export a structured Markdown report.
             </p>
             <button
               type="button"
@@ -1587,7 +1611,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
                     Software Soundbox
                   </div>
                   <p className="text-[11px] font-light text-zinc-400">
-                    ₹0 hardware UPI alert — chime + spoken confirmation in {INDIC_LANGUAGES.find((l) => l.code === trTarget)?.label || trTarget}.
+                    ₹0 hardware UPI alert: chime + spoken confirmation in {INDIC_LANGUAGES.find((l) => l.code === trTarget)?.label || trTarget}.
                   </p>
                 </div>
               </div>
@@ -1769,7 +1793,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
 
               {psResult.is_sample && (
                 <p className="text-[10px] uppercase tracking-[0.14em] text-zinc-500">
-                  Sample settlement data shown for zero-setup demo — upload any real CSV above or connect the webhook.
+                  Sample settlement data shown for quick demo. Upload any real CSV above or connect the webhook.
                 </p>
               )}
 
@@ -1777,7 +1801,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
                 <div key={a.order_id} className="flex items-start gap-2.5 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3.5 py-2.5 text-xs text-amber-100">
                   <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
                   <div>
-                    <span className="font-mono font-medium">{a.order_id}</span> — {a.reason}
+                    <span className="font-mono font-medium">{a.order_id}</span>: {a.reason}
                   </div>
                 </div>
               ))}
@@ -1843,7 +1867,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
           <div className="space-y-2.5">
             {scamMessages.length === 0 && (
               <p className="text-xs font-light text-zinc-500">
-                Start a simulated scam call. Speak or type — live Coach interrupts immediately if you leak an OTP or PIN.
+                Start a simulated scam call. Speak or type, and live Coach steps in immediately if you leak an OTP or PIN.
               </p>
             )}
             {scamMessages.map((msg, idx) => (

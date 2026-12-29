@@ -567,7 +567,7 @@ export function BentoTabs({
               <div className="flex items-center justify-between font-mono text-[10px] text-zinc-400 tabular-nums">
                 <span>{days[0]?.date || "Day 1"}</span>
                 <span className="text-[#d6c3a5]">
-                  {formatINR(minBal)} — {formatINR(maxBal)} · 30-Day Curve
+                  {formatINR(minBal)} to {formatINR(maxBal)} · 30-Day Curve
                 </span>
                 <span>{days[days.length - 1]?.date || "Day 30"}</span>
               </div>

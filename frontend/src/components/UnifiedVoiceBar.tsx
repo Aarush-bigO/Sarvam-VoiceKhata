@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ArrowRight, Camera, ChevronDown, Loader2, Mic, Volume2, X } from "lucide-react";
 import { AuraVisualizer } from "./AuraVisualizer";
 import type { AvatarReactionCue } from "./Avatar3DStage";
+import type { ModelTarget } from "./ModelsShowcase";
 import type { ParsedVoiceEntities, VoiceStage } from "@/lib/types";
 import { formatINR } from "@/lib/api";
 import {
@@ -50,6 +51,7 @@ interface UnifiedVoiceBarProps {
   onSubmitText: (text: string) => void;
   onScanSample: (mode: "khata" | "bill", file?: File) => void;
   onDismissReply?: () => void;
+  onOpenModelTarget?: (target: ModelTarget) => void;
   footerSlot?: React.ReactNode;
 }
 
@@ -73,6 +75,7 @@ export function UnifiedVoiceBar({
   onSubmitText,
   onScanSample,
   onDismissReply,
+  onOpenModelTarget,
   footerSlot,
 }: UnifiedVoiceBarProps) {
   const inputId = useId();
@@ -413,6 +416,7 @@ export function UnifiedVoiceBar({
             onPersonaChange={onPersonaChange}
             onHearCharacter={onHearCharacter}
             onSwitchToWaveform={() => setVisualMode("orb")}
+            onOpenModelTarget={onOpenModelTarget}
           />
         ) : (
           <div className="relative h-full w-full">

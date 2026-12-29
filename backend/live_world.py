@@ -11,13 +11,37 @@ keyless public APIs before passing facts to Sarvam Chat LLM (`sarvam-105b-conver
 from __future__ import annotations
 
 import re
+import time
 import xml.etree.ElementTree as ET
+from collections import OrderedDict
 from typing import Any, Optional
 from urllib.parse import quote
 
 import httpx
 
 _UA = {"User-Agent": "Mozilla/5.0 VoiceKhata/1.0"}
+_WORLD_CACHE: OrderedDict[str, tuple[float, float, dict[str, Any]]] = OrderedDict()
+_WORLD_CACHE_MAX = 128
+
+
+def _world_cache_get(key: str) -> Optional[dict[str, Any]]:
+    entry = _WORLD_CACHE.get(key)
+    if not entry:
+        return None
+    ts, ttl, val = entry
+    if time.monotonic() - ts >= ttl:
+        _WORLD_CACHE.pop(key, None)
+        return None
+    _WORLD_CACHE.move_to_end(key)
+    return val
+
+
+def _world_cache_set(key: str, val: dict[str, Any], ttl: float = 180.0) -> dict[str, Any]:
+    _WORLD_CACHE[key] = (time.monotonic(), ttl, val)
+    _WORLD_CACHE.move_to_end(key)
+    while len(_WORLD_CACHE) > _WORLD_CACHE_MAX:
+        _WORLD_CACHE.popitem(last=False)
+    return val
 
 _CITY_STOPWORDS = {
     "aaj", "abhi", "kal", "ka", "ki", "ke", "mein", "me", "in", "at", "of", "the",
@@ -52,6 +76,10 @@ def _extract_city(text: str) -> Optional[str]:
 
 
 async def fetch_live_weather(city: str) -> Optional[dict[str, Any]]:
+    cache_key = f"wx:{city.strip().lower()}"
+    hit = _world_cache_get(cache_key)
+    if hit is not None:
+        return hit
     try:
         async with httpx.AsyncClient(timeout=6.0, headers=_UA) as client:
             geo = await client.get(
@@ -75,13 +103,13 @@ async def fetch_live_weather(city: str) -> Optional[dict[str, Any]]:
             hum = cur.get("relative_humidity_2m")
             wind = cur.get("wind_speed_10m")
             place = ", ".join(p for p in (loc.get("name"), loc.get("admin1"), loc.get("country")) if p)
-            return {
+            return _world_cache_set(cache_key, {
                 "source": "open-meteo",
                 "city": loc.get("name", city),
                 "context": f"Live weather in {place}: {temp}°C, humidity {hum}%, wind {wind} km/h.",
                 "fallback_reply": f"Abhi {loc.get('name', city)} mein {temp}°C temperature hai, humidity {hum}% aur wind speed {wind} km/h.",
                 "raw": {"place": place, "temp_c": temp, "humidity_pct": hum, "wind_kmh": wind},
-            }
+            }, ttl=180.0)
     except Exception:
         return None
 
@@ -91,6 +119,10 @@ async def fetch_live_crypto(text: str) -> Optional[dict[str, Any]]:
     ids = sorted({cid for kw, cid in _CRYPTO_MAP.items() if re.search(rf"\b{kw}\b", q)})
     if not ids:
         ids = ["bitcoin", "ethereum"]
+    cache_key = f"crypto:{','.join(ids)}"
+    hit = _world_cache_get(cache_key)
+    if hit is not None:
+        return hit
     try:
         async with httpx.AsyncClient(timeout=6.0, headers=_UA) as client:
             r = await client.get(
@@ -110,17 +142,21 @@ async def fetch_live_crypto(text: str) -> Optional[dict[str, Any]]:
             if not parts:
                 return None
             summary = " | ".join(parts)
-            return {
+            return _world_cache_set(cache_key, {
                 "source": "coingecko",
                 "context": f"Live crypto prices right now: {summary}.",
                 "fallback_reply": f"Abhi live crypto rate: {summary}.",
                 "raw": data,
-            }
+            }, ttl=120.0)
     except Exception:
         return None
 
 
 async def fetch_live_news(topic: Optional[str] = None) -> Optional[dict[str, Any]]:
+    cache_key = f"news:{(topic or '').strip().lower()}"
+    hit = _world_cache_get(cache_key)
+    if hit is not None:
+        return hit
     try:
         url = (
             f"https://news.google.com/rss/search?q={quote(topic)}&hl=en-IN&gl=IN&ceid=IN:en"
@@ -136,12 +172,12 @@ async def fetch_live_news(topic: Optional[str] = None) -> Optional[dict[str, Any
             if not titles:
                 return None
             joined = " ; ".join(titles[:4])
-            return {
+            return _world_cache_set(cache_key, {
                 "source": "google-news-in-rss",
                 "context": f"Top live India news headlines right now: {joined}.",
                 "fallback_reply": f"Aaj ki top headlines: {'; '.join(titles[:3])}.",
                 "raw": {"headlines": titles},
-            }
+            }, ttl=180.0)
     except Exception:
         return None
 
@@ -150,6 +186,10 @@ async def fetch_wiki_search_snippet(query: str) -> Optional[dict[str, Any]]:
     clean_q = re.sub(r"[?!.,]", " ", query).strip()
     if len(clean_q) < 3:
         return None
+    cache_key = f"wiki:{clean_q.lower()}"
+    hit = _world_cache_get(cache_key)
+    if hit is not None:
+        return hit
     try:
         async with httpx.AsyncClient(timeout=6.0, headers=_UA) as client:
             s = await client.get(
@@ -170,13 +210,13 @@ async def fetch_wiki_search_snippet(query: str) -> Optional[dict[str, Any]]:
             if not extract:
                 return None
             short = extract[:550]
-            return {
+            return _world_cache_set(cache_key, {
                 "source": "wikipedia-live",
                 "title": title,
                 "context": f"Wikipedia ({title}): {short}",
                 "fallback_reply": short[:320],
                 "raw": {"title": title},
-            }
+            }, ttl=600.0)
     except Exception:
         return None
 

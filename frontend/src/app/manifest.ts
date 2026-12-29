@@ -2,9 +2,9 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "VoiceKhata — Expressive Voice OS for Bharat",
+    name: "VoiceKhata | Expressive Voice OS for Bharat",
     short_name: "VoiceKhata",
-    description: "Speak anything in any Indian language. Powered by Sarvam AI — live world answers, Bharat Bridge, Software Soundbox, Payout Sync, Scam Shield & AI CFO.",
+    description: "Speak anything in any Indian language. Powered by Sarvam AI: live world answers, Bharat Bridge, Software Soundbox, Payout Sync, Scam Shield & AI CFO.",
     start_url: "/",
     display: "standalone",
     background_color: "#050507",
