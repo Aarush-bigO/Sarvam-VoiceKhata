@@ -103,7 +103,7 @@ _LANG_SPEAKER_FALLBACK: dict[str, str] = {
 
 
 def _extract_audio_tag_controls(text: str) -> tuple[str, Optional[float]]:
-    """Convert inline ElevenLabs-style [audio tags] into pace/pause cues without speaking brackets aloud."""
+    """Convert inline [audio tags] into pace/pause cues without speaking brackets aloud."""
     tags = [t.lower() for t in _AUDIO_TAG_RE.findall(text)]
     pace_override: Optional[float] = None
     if "excited" in tags:

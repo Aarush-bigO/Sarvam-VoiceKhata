@@ -50,7 +50,7 @@ SMB_KEYTERMS = [
 async def _transcribe_with_sarvam_or_groq(
     audio_bytes: bytes, filename: str, language: str = "hi-IN"
 ) -> tuple[Optional[str], str, Optional[float], Optional[str]]:
-    """Try Sarvam STT first with domain keyterm prompting (preserves language_probability per LiveKit #5829)."""
+    """Try Sarvam STT first with domain keyterm prompting (preserves language_probability)."""
     safe_lang = language.strip() if language and language.strip() not in ("None", "null") else "hi-IN"
     sarvam_key = os.getenv("SARVAM_API_KEY", "").strip()
     if sarvam_key:

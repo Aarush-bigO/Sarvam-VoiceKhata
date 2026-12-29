@@ -789,7 +789,7 @@ function ModelFullPage({ model, onSelectModel, onClose, onLaunch }: FullPageShow
       transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
       className="fixed inset-0 z-[80] overflow-y-auto overflow-x-hidden bg-[#050507] text-[#f5f2eb] [contain:layout_style]"
     >
-      {/* Floating dual-cluster pill header matching Flamapp flagship rhythm */}
+      {/* Floating dual-cluster pill header */}
       <header className="sticky top-0 z-50 border-b border-white/[0.06] bg-[#050507]/88 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6">
           <button
@@ -921,7 +921,7 @@ function ModelFullPage({ model, onSelectModel, onClose, onLaunch }: FullPageShow
                   <p className="mt-3 hidden text-sm font-light leading-relaxed text-zinc-300/80 sm:block">
                     {model.aboutLeft}
                   </p>
-                  {/* Flamapp minimal hairline-separated KPI pair */}
+                  {/* Minimal hairline-separated KPI pair */}
                   <div className="mt-6 flex items-center gap-6">
                     <div>
                       <div className="font-mono text-xl font-light text-[#f4ead8]">
@@ -957,7 +957,7 @@ function ModelFullPage({ model, onSelectModel, onClose, onLaunch }: FullPageShow
         </div>
       </section>
 
-      {/* 2. Flamapp Signature "OUR FAMILY OF MODELS" — 5 Borderless Glass Cards on Diagonal Champagne Streaks */}
+      {/* 2. "OUR FAMILY OF MODELS" - 5 Borderless Glass Cards on Diagonal Champagne Streaks */}
       <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6">
         <div className="mb-10 text-center">
           <div className="font-mono text-[10px] uppercase tracking-[0.26em] text-[#d6c3a5]/85">
@@ -1015,7 +1015,7 @@ function ModelFullPage({ model, onSelectModel, onClose, onLaunch }: FullPageShow
         </div>
       </section>
 
-      {/* 3. Flamapp Finesse-Style 3-Step Tall Portrait Orb Medallion Cards */}
+      {/* 3. 3-Step Tall Portrait Orb Medallion Cards */}
       <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
         <h2 className="mb-10 text-center bg-gradient-to-r from-white via-[#f5f2eb] to-[#d6c3a5] bg-clip-text font-serif text-[clamp(2.3rem,4.6vw,3.8rem)] font-light tracking-tight text-transparent">
           {model.stepsHeading}
@@ -1048,7 +1048,7 @@ function ModelFullPage({ model, onSelectModel, onClose, onLaunch }: FullPageShow
         </div>
       </section>
 
-      {/* 4. Flamapp Signature Split Hairline Progress-Bar Use-Case Accordion */}
+      {/* 4. Split Hairline Progress-Bar Use-Case Accordion */}
       <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
         <div className="grid grid-cols-1 gap-8 rounded-3xl border border-white/[0.09] bg-[#09090d]/90 p-6 sm:p-10 lg:grid-cols-[1.05fr_1fr] lg:items-stretch">
           <div className="flex flex-col justify-center">
@@ -1136,7 +1136,7 @@ function ModelFullPage({ model, onSelectModel, onClose, onLaunch }: FullPageShow
         </div>
       </section>
 
-      {/* 5. Flamapp 3x2 Borderless Glass Language & Platform Matrix */}
+      {/* 5. 3x2 Borderless Glass Language & Platform Matrix */}
       <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
         <div className="mb-10 text-center">
           <div className="font-mono text-[10px] uppercase tracking-[0.26em] text-[#d6c3a5]/85">
@@ -1247,7 +1247,7 @@ function ModelFullPage({ model, onSelectModel, onClose, onLaunch }: FullPageShow
         </div>
       </section>
 
-      {/* 7. Flamapp Interactive 3-Card Distribution Spotlight */}
+      {/* 7. Interactive 3-Card Distribution Spotlight */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
         <div className="mb-10 text-center">
           <div className="font-mono text-[10px] uppercase tracking-[0.26em] text-[#d6c3a5]/85">
@@ -1417,7 +1417,7 @@ function ModelFullPage({ model, onSelectModel, onClose, onLaunch }: FullPageShow
         </div>
       </section>
 
-      {/* 8. Flamapp Signature Full-Bleed Dusk Dunes Hero CTA + Floating Rounded-Top Glass Footer */}
+      {/* 8. Full-Bleed Dusk Dunes Hero CTA + Floating Rounded-Top Glass Footer */}
       <footer className="relative mt-16 px-3 pb-4 sm:px-6 sm:pb-6">
         <div className="relative mx-auto max-w-7xl overflow-hidden rounded-[28px] border border-white/[0.1] bg-[#16100f]">
           {/* Atmospheric dusk sky & layered desert dunes horizon (zero external image bloat) */}
@@ -1472,7 +1472,7 @@ function ModelFullPage({ model, onSelectModel, onClose, onLaunch }: FullPageShow
               {model.tagline}
             </p>
 
-            {/* Sleek centered frosted pill launcher (Flamapp Get Demo pattern) */}
+            {/* Sleek centered frosted pill launcher */}
             <div className="mx-auto mt-8 inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-full border border-white/25 bg-black/35 p-1.5 pl-5 shadow-2xl backdrop-blur-xl">
               <span className="inline-flex items-center gap-2 pr-2 font-mono text-[11px] text-[#f4ead8]">
                 <Orb3D variant={model.orb} size={18} speed={0.8} interactive={false} />

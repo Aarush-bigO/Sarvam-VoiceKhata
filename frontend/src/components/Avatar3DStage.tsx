@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
-import { ChevronDown, Pause, Play, RotateCcw, SlidersHorizontal, Sparkles, Volume2 } from "lucide-react";
+import { ChevronDown, Pause, Play, RotateCcw, SlidersHorizontal, Sparkles, Volume2, X } from "lucide-react";
 import type { TalkingHeadInstance } from "@/lib/avatar/avatarConfig";
 import {
   AVATAR_EMOJIS,
@@ -475,6 +475,14 @@ export function Avatar3DStage({
                     >
                       <RotateCcw className="h-3 w-3" aria-hidden="true" />
                       Reset
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Close Studio Controls"
+                      {...({ popovertarget: studioPopoverId, popovertargetaction: "hide" } as Record<string, string>)}
+                      className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-white/15 text-zinc-300 transition hover:border-white/35 hover:text-white"
+                    >
+                      <X className="h-3 w-3" aria-hidden="true" />
                     </button>
                   </div>
                 </div>

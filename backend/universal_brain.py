@@ -395,7 +395,7 @@ async def fetch_open_world_knowledge(query: str) -> Optional[str]:
         _KNOWLEDGE_CACHE.move_to_end(key)
         return _KNOWLEDGE_CACHE[key]
 
-    headers = {"User-Agent": "VoiceKhata/2.1 (https://github.com/Aarush-bigO/VoiceKhata)"}
+    headers = {"User-Agent": "Sarvam-VoiceKhata/2.1 (https://github.com/Aarush-bigO/Sarvam-VoiceKhata)"}
     summary: Optional[str] = None
 
     try:

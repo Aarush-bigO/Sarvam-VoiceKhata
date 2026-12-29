@@ -968,21 +968,25 @@ export default function VoiceKhataPage() {
           Skip to content
         </a>
 
-        {/* Fixed Glassy Rolls-Royce Atelier Top Header */}
-        <header className="fixed inset-x-0 top-0 z-30 border-b border-white/[0.08] bg-gradient-to-b from-[#07070b]/90 via-[#07070b]/60 to-[#07070b]/25 shadow-[0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-2xl">
-          <div className="mx-auto grid max-w-[1600px] grid-cols-3 items-center px-4 py-3 sm:px-8">
-            {/* Left: Rolls-Royce Curtain Menu Trigger */}
+        {/* Fixed Glassy Atelier Top Header (inset 1px hairline rule) */}
+        <header className="fixed inset-x-0 top-0 z-30 bg-gradient-to-b from-[#07070b]/92 via-[#07070b]/65 to-transparent backdrop-blur-xl">
+          <div className="mx-auto grid max-w-[1600px] grid-cols-3 items-center border-b border-white/[0.14] px-4 py-3 sm:mx-8 sm:px-2">
+            {/* Left: Curtain Menu Trigger */}
             <div className="flex items-center justify-start">
               <button
                 type="button"
-                onClick={() => setMenuOpen((o) => !o)}
+                onClick={() => {
+                  setDrawerOpen(false);
+                  setMenuOpen((o) => !o);
+                }}
                 aria-expanded={menuOpen}
                 aria-label="Open Atelier Menu"
-                className="group inline-flex items-center gap-3 px-2 py-1.5 text-[11px] font-medium uppercase tracking-[0.2em] text-white transition-opacity duration-300 hover:opacity-75"
+                className="group inline-flex items-center gap-3 px-2 py-1.5 text-[11px] font-medium uppercase tracking-[0.22em] text-white transition-opacity duration-300 hover:opacity-75"
               >
-                <span className="flex w-4 flex-col gap-[4.5px]" aria-hidden="true">
-                  <span className="h-[1px] w-full bg-[#d6c3a5] transition-transform duration-300 group-hover:translate-x-0.5" />
-                  <span className="h-[1px] w-3 bg-white transition-all duration-300 group-hover:w-full" />
+                <span className="flex w-4 flex-col gap-[3.5px]" aria-hidden="true">
+                  <span className="h-[1px] w-full bg-white transition-transform duration-300 group-hover:translate-x-0.5" />
+                  <span className="h-[1px] w-2.5 bg-white/85 transition-all duration-300 group-hover:w-full" />
+                  <span className="h-[1px] w-3.5 bg-[#d6c3a5] transition-all duration-300 group-hover:w-full" />
                 </span>
                 <span>Menu</span>
               </button>
@@ -999,7 +1003,10 @@ export default function VoiceKhataPage() {
             <div className="flex items-center justify-end gap-2.5 text-[10px] uppercase tracking-[0.22em] text-zinc-400">
               <button
                 type="button"
-                onClick={() => setDrawerOpen((o) => !o)}
+                onClick={() => {
+                  setMenuOpen(false);
+                  setDrawerOpen((o) => !o);
+                }}
                 className="ghost-pill relative inline-flex items-center gap-1.5 px-2.5 py-1 text-[9px] font-light uppercase tracking-[0.16em] sm:gap-2 sm:px-4 sm:py-1.5 sm:text-[10px] sm:tracking-[0.22em]"
               >
                 <span>Ledger</span>
@@ -1109,7 +1116,7 @@ export default function VoiceKhataPage() {
           />
         </main>
 
-        {/* Rolls-Royce–Style Full-Height Left Curtain Navigation Menu */}
+        {/* Full-Height Left Curtain Navigation Menu */}
         <AtelierMenu
           open={menuOpen}
           onClose={() => setMenuOpen(false)}
@@ -1124,6 +1131,7 @@ export default function VoiceKhataPage() {
           onOpenSarvamMode={(m) => {
             setInitialSarvamMode(m);
             setActiveTab("sarvam");
+            setMenuOpen(false);
             setDrawerOpen(true);
           }}
           onMorningBriefing={() => void handleMorningBriefing()}

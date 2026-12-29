@@ -95,7 +95,7 @@ export function EnterprisePanel({ syncVersion = 0 }: EnterprisePanelProps) {
       <div className="border-b border-white/[0.08] pb-3.5">
         <h2 className="font-serif text-3xl font-light tracking-wide text-white">Intelligence Engine</h2>
         <p className="mt-0.5 text-xs font-light text-zinc-400">
-          30K+ Indic knowledge index, Z-score anomaly watchdog, Thompson bandit &amp; live IFSC API.
+          Search 30,433 business &amp; tax records in &lt;1.5 ms, flag odd-hour entries (Z-score), and verify live bank IFSCs.
         </p>
       </div>
 

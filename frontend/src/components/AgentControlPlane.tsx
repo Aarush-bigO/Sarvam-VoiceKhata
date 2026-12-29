@@ -54,7 +54,7 @@ export function AgentControlPlane({
         <div>
           <h2 className="font-serif text-3xl font-light tracking-wide text-white">AI Agent Control</h2>
           <p className="mt-0.5 text-xs font-light text-zinc-400">
-            5 autonomous specialists with budgets, heartbeats &amp; human-in-the-loop approvals.
+            5 specialist agents with strict spend caps, live heartbeats, and one-click human approval.
           </p>
         </div>
         <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.2em]">

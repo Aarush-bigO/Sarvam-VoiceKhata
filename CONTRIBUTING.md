@@ -6,7 +6,7 @@ Contributions to **VoiceKhata · बोल हिसाब** are warmly welcomed
 
 1. **Fork & Clone:**
    ```bash
-   git clone https://github.com/Aarush-bigO/VoiceKhata.git
+   git clone https://github.com/Aarush-bigO/Sarvam-VoiceKhata.git
    cd VoiceKhata
    ```
 2. **Backend Setup (`:8000`):**

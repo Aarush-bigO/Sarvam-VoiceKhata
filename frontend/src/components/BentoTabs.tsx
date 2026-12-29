@@ -240,7 +240,7 @@ export function BentoTabs({
           <div>
             <h2 className="font-serif text-3xl font-light tracking-wide text-white">Udhaar &amp; Recovery</h2>
             <p className="mt-0.5 text-xs font-light text-zinc-400">
-              Smart receivables with Thompson-Sampling reminders &amp; instant WhatsApp links.
+              Track pending dues, pick the best reminder channel (Thompson Bandit), and send one-tap WhatsApp nudges.
             </p>
           </div>
           {onSpeakToAvatar && (
@@ -516,7 +516,7 @@ export function BentoTabs({
           <div>
             <h2 className="font-serif text-3xl font-light tracking-wide text-white">Cashflow Forecast</h2>
             <p className="mt-0.5 text-xs font-light text-zinc-400">
-              30-day liquidity model with Indian festival spikes, tax deadlines &amp; PayScore.
+              30-day cash outlook factoring in Indian festival rushes, GSTR-3B dates, and your live PayScore.
             </p>
           </div>
           {onSpeakToAvatar && (
@@ -659,7 +659,7 @@ export function BentoTabs({
         <div>
           <h2 className="font-serif text-3xl font-light tracking-wide text-white">Ledger &amp; Cashbook</h2>
           <p className="mt-0.5 text-xs font-light text-zinc-400">
-            Real-time SQLite WAL book across voice entries, bills, and 8-platform payouts.
+            Every spoken entry, scanned bill, and 8-app payout logged instantly to local SQLite WAL.
           </p>
         </div>
         <div className="flex items-center gap-2">

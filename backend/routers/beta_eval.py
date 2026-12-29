@@ -93,7 +93,7 @@ EVAL_CASES: list[dict[str, Any]] = [
     },
     {
         "id": "alphanum_gstin_ifsc",
-        "category": "Alphanumeric GSTIN & IFSC (Cartesia Parity)",
+        "category": "Alphanumeric GSTIN & IFSC Precision",
         "lang": "hi-IN",
         "persona": "Meera",
         "text": "NEFT ke liye IFSC SBIN0001234 aur GSTIN 27AABCU9603R1ZM note kar lijiye.",

@@ -12,7 +12,7 @@ interface WaveformPlayerProps {
 
 const BAR_COUNT = 52;
 
-/** Lightweight, zero-dependency clickable Canvas waveform player (inspired by elevenlabs/ui & wavesurfer). */
+/** Lightweight, zero-dependency clickable Canvas waveform player. */
 export function WaveformPlayer({
   blob,
   filename = "voicekhata-studio.wav",

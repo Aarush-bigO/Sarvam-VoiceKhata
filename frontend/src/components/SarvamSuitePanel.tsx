@@ -537,7 +537,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
   const recRef = useRef<LocalSpeechRec | null>(null);
   const activeAudioRef = useRef<{ audio: HTMLAudioElement; url: string } | null>(null);
 
-  // Zero-bleed barge-in audio flush (OpenAI Realtime / ElevenLabs pattern)
+  // Zero-bleed barge-in audio flush
   const stopActiveAudio = () => {
     const cur = activeAudioRef.current;
     if (cur) {
@@ -1187,6 +1187,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
             </button>
           </div>
           <select
+            name="suite_output_language"
             value={langCode}
             onChange={(e) => setLangCode(e.target.value)}
             aria-label="Output language"
@@ -1252,7 +1253,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
         })}
       </div>
 
-      {/* MODULE: VOICE STUDIO (ELEVENLABS-STYLE PLAYGROUND — 9 REAL VOICES + WAVEFORM) */}
+      {/* MODULE: VOICE STUDIO (9 REAL VOICES + WAVEFORM) */}
       {mode === "studio" && (
         <div className="space-y-4">
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-3">
@@ -1293,6 +1294,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
           </div>
 
           <textarea
+            name="studio_script"
             value={studioText}
             onChange={(e) => setStudioText(e.target.value)}
             rows={3}
@@ -1316,6 +1318,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
 
           <div className="flex flex-wrap items-center gap-3">
             <select
+              name="studio_language"
               value={studioLang}
               onChange={(e) => setStudioLang(e.target.value)}
               aria-label="Voice Studio language"
@@ -1332,6 +1335,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
             <label className="flex items-center gap-2 text-[11px] text-zinc-400">
               <span className="font-mono text-[#d6c3a5]">{studioPace.toFixed(2)}x</span>
               <input
+                name="studio_pace"
                 type="range"
                 min={0.75}
                 max={1.3}
@@ -1380,7 +1384,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-light text-zinc-400 min-w-0 flex-1">
               Test <span className="text-[#d6c3a5]">Sarvam&apos;s latest TTS model</span> at{" "}
-              <strong className="text-white">{sampleRate / 1000} kHz</strong> across 13 Indic/BFSI/tts-general-benchmark stress cases. Tag errors &amp; export a structured Markdown report.
+              <strong className="text-white">{sampleRate / 1000} kHz</strong> on 13 real Indian bill, tax, and regional-script cases, then export a clean Markdown report.
             </p>
             <button
               type="button"
@@ -1395,6 +1399,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
           <div className="flex flex-wrap items-center gap-3 text-xs">
             <label className="inline-flex items-center gap-2 text-zinc-300">
               <input
+                name="eval_use_normalizer"
                 type="checkbox"
                 checked={evalUseNorm}
                 onChange={(e) => setEvalUseNorm(e.target.checked)}
@@ -1403,6 +1408,8 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
               Sarvam-Safe Normalizer
             </label>
             <input
+              name="eval_dict_id"
+              aria-label="Optional pronunciation dictionary ID"
               value={evalDictId}
               onChange={(e) => setEvalDictId(e.target.value)}
               placeholder="Optional dict_id (A/B test pronunciation)"
@@ -1444,6 +1451,8 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
 
                   <div className="flex flex-wrap items-center gap-2">
                     <select
+                      name={`eval_tag_${item.id}`}
+                      aria-label={`Error tag for ${item.category}`}
                       value={tag}
                       onChange={(e) =>
                         setEvalTags((prev) => ({ ...prev, [item.id]: e.target.value as ErrorTag }))
@@ -1457,6 +1466,8 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
                       <option value="robotic_prosody">robotic_prosody</option>
                     </select>
                     <input
+                      name={`eval_note_${item.id}`}
+                      aria-label={`Observation note for ${item.category}`}
                       value={evalNotes[item.id] ?? ""}
                       onChange={(e) =>
                         setEvalNotes((prev) => ({ ...prev, [item.id]: e.target.value }))
@@ -1557,6 +1568,8 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
           </div>
 
           <textarea
+            name="translate_source_text"
+            aria-label="Message to translate"
             value={trText}
             onChange={(e) => {
               setTrText(e.target.value);
@@ -1569,6 +1582,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
 
           <div className="flex flex-wrap items-center gap-2.5">
             <select
+              name="translate_target_lang"
               value={trTarget}
               onChange={(e) => setTrTarget(e.target.value)}
               aria-label="Target Indian language"
@@ -1581,6 +1595,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
               ))}
             </select>
             <select
+              name="translate_style"
               value={trStyle}
               onChange={(e) => setTrStyle(e.target.value as "formal" | "modern-colloquial" | "code-mixed")}
               aria-label="Translation style"
@@ -1635,6 +1650,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <input
+                name="soundbox_sender"
                 type="text"
                 value={sbSender}
                 onChange={(e) => setSbSender(e.target.value)}
@@ -1643,6 +1659,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
                 className="min-w-[140px] flex-1 rounded-lg border border-white/15 bg-black/40 px-3 py-1.5 text-xs text-white placeholder-zinc-500 focus:border-[#d6c3a5] focus:outline-none"
               />
               <input
+                name="soundbox_amount"
                 type="text"
                 inputMode="numeric"
                 value={sbAmount}
@@ -1841,6 +1858,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2.5">
             <select
+              name="scam_scenario"
               value={scamScenario}
               onChange={(e) => setScamScenario(e.target.value)}
               aria-label="Scam practice scenario"
@@ -1903,6 +1921,8 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
             <div className="space-y-2">
               <div className="flex gap-2">
                 <input
+                  name="scam_reply"
+                  aria-label="Your reply to caller"
                   value={scamInput}
                   onChange={(e) => setScamInput(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && sendScamTurn()}
@@ -2006,6 +2026,8 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-3">
             <select
+              name="drama_template"
+              aria-label="Radio drama template"
               value={dramaTemplate}
               onChange={(e) => setDramaTemplate(e.target.value)}
               className="rounded-lg border border-white/15 bg-[#0c0c10] px-3 py-2 text-xs text-white focus:border-[#d6c3a5] focus:outline-none"
@@ -2017,6 +2039,8 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
               <option value="pdf_paste">Upload PDF / Paste Text</option>
             </select>
             <select
+              name="drama_ambience"
+              aria-label="Radio drama background ambience"
               value={dramaAmbience}
               onChange={(e) => setDramaAmbience(e.target.value)}
               className="rounded-lg border border-white/15 bg-[#0c0c10] px-3 py-2 text-xs text-white focus:border-[#d6c3a5] focus:outline-none"
@@ -2039,6 +2063,8 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
 
           {dramaTemplate === "custom" && (
             <input
+              name="drama_custom_topic"
+              aria-label="Custom drama topic"
               value={dramaTopic}
               onChange={(e) => setDramaTopic(e.target.value)}
               placeholder="Topic likho (e.g. Diwali stock planning without high-interest loan)"
@@ -2049,6 +2075,8 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
           {dramaTemplate === "pdf_paste" && (
             <div className="space-y-2">
               <textarea
+                name="drama_paste_text"
+                aria-label="Source text for radio drama"
                 rows={3}
                 value={dramaPasteText}
                 onChange={(e) => setDramaPasteText(e.target.value)}
@@ -2099,6 +2127,8 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <select
+                          name={`drama_speaker_${i}`}
+                          aria-label={`Speaker for line ${i + 1}`}
                           value={line.speaker}
                           onChange={(e) => updateDramaLine(i, { speaker: e.target.value })}
                           className="rounded border border-white/15 bg-[#0c0c10] px-2 py-0.5 text-[10px] uppercase tracking-[0.14em] text-[#d6c3a5] focus:border-[#d6c3a5] focus:outline-none"
@@ -2133,6 +2163,8 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
                       </div>
                     </div>
                     <input
+                      name={`drama_line_${i}`}
+                      aria-label={`Dialogue text for line ${i + 1}`}
                       value={line.text}
                       onChange={(e) => updateDramaLine(i, { text: e.target.value })}
                       className="w-full rounded border border-transparent bg-transparent px-1 py-0.5 text-sm font-light text-zinc-200 focus:border-white/15 focus:bg-white/[0.02] focus:outline-none"
@@ -2196,6 +2228,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2.5">
             <select
+              name="arena_mode"
               value={arenaMode}
               onChange={(e) => setArenaMode(e.target.value)}
               aria-label="Debate or roleplay mode"
@@ -2243,6 +2276,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
           {arenaMode === "custom" && (
             <div className="grid gap-2.5 sm:grid-cols-[200px_1fr]">
               <input
+                name="arena_custom_role"
                 value={arenaCustomRole}
                 onChange={(e) => setArenaCustomRole(e.target.value)}
                 placeholder="Role (e.g. Seed VC Partner)"
@@ -2250,6 +2284,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
                 className="min-w-0 rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-xs text-white placeholder-zinc-500 focus:border-[#d6c3a5] focus:outline-none"
               />
               <input
+                name="arena_custom_scenario"
                 value={arenaCustomScenario}
                 onChange={(e) => setArenaCustomScenario(e.target.value)}
                 placeholder="Scenario goal..."
@@ -2289,6 +2324,8 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
           {arenaSessionId && (
             <div className="flex gap-2">
               <input
+                name="arena_reply"
+                aria-label="Your sparring argument"
                 value={arenaInput}
                 onChange={(e) => setArenaInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && sendArenaTurn()}
@@ -2352,12 +2389,13 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
       {mode === "whatsapp" && (
         <div className="space-y-4">
           <p className="text-xs font-light text-zinc-400">
-            Live <code className="text-zinc-200">whatsapp_bridge/</code> Baileys + ffmpeg Opus bridge hooked to{" "}
-            <code className="text-zinc-200">/api/whatsapp/transcribe</code> (Saaras STT / Groq Whisper) and{" "}
-            <code className="text-zinc-200">/api/whatsapp/voice-note</code>.
+            Turns incoming WhatsApp voice notes (Opus) into clean text via{" "}
+            <code className="text-zinc-200">saaras:v4</code>, drops blank clips, and drafts instant ledger updates.
           </p>
           <div className="flex flex-wrap gap-2">
             <input
+              name="whatsapp_transcript"
+              aria-label="Incoming WhatsApp voice note transcript"
               value={waText}
               onChange={(e) => setWaText(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && simulateWhatsApp()}
@@ -2418,6 +2456,8 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
           </p>
           <div className="grid gap-3 sm:grid-cols-3">
             <select
+              name="roz_care_preset"
+              aria-label="Roz Care reminder preset"
               value={carePreset}
               onChange={(e) => setCarePreset(e.target.value)}
               className="rounded-lg border border-white/15 bg-[#0c0c10] px-3 py-2 text-xs text-white focus:border-[#d6c3a5] focus:outline-none"
@@ -2428,6 +2468,8 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
               <option value="hydration">Paani &amp; Chai Break</option>
             </select>
             <input
+              name="roz_care_name"
+              aria-label="Recipient name"
               value={careName}
               onChange={(e) => setCareName(e.target.value)}
               placeholder="Name (e.g. Mata ji / Papa ji)"
@@ -2443,6 +2485,8 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
             </button>
           </div>
           <input
+            name="roz_care_note"
+            aria-label="Optional personal note"
             value={careNote}
             onChange={(e) => setCareNote(e.target.value)}
             placeholder="Optional personal note (e.g. Shaam ko main 8 baje call karunga)"
@@ -2464,10 +2508,11 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
       {mode === "sync" && (
         <div className="space-y-4">
           <p className="text-xs font-light text-zinc-400">
-            Gibberlink-inspired demo: two VoiceKhata agents start negotiating in Hindi, recognize each other, and switch to an audible dual-tone sync burst to reconcile the invoice.
+            Two VoiceKhata agents start talking in Hindi, spot each other, and switch to a fast dual-tone audio burst to settle the bill.
           </p>
           <div className="grid gap-3 sm:grid-cols-[1fr_110px_auto]">
             <input
+              name="sync_item"
               value={syncItem}
               onChange={(e) => setSyncItem(e.target.value)}
               placeholder="Item description"
@@ -2475,6 +2520,7 @@ export function SarvamSuitePanel({ initialMode, onSpeakToAvatar }: SarvamSuitePa
               className="min-w-0 rounded-lg border border-white/15 bg-[#0c0c10] px-3 py-2 text-xs text-white focus:border-[#d6c3a5] focus:outline-none"
             />
             <input
+              name="sync_amount"
               value={syncAmount}
               onChange={(e) => setSyncAmount(e.target.value)}
               placeholder="Amount INR"

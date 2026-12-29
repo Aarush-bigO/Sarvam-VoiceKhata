@@ -25,7 +25,7 @@
 
 | Mode | Deep Link | What It Does |
 |---|---|---|
-| **Voice Studio** | `?mode=studio` | ElevenLabs-style creator playground across **9 distinct real voices**, 10 Indian languages, `[Audio Tags]`, speed slider (`0.75x–1.30x`), `8 kHz` vs `24 kHz`, **clickable Canvas waveform player**, A/B take history, and 1-click `.WAV` download. |
+| **Voice Studio** | `?mode=studio` | Creator voice playground across **9 distinct real voices**, 10 Indian languages, `[Audio Tags]`, speed slider (`0.75x–1.30x`), `8 kHz` vs `24 kHz`, **clickable Canvas waveform player**, A/B take history, and 1-click `.WAV` download. |
 | **Scam Shield** | `?mode=scam` | Practice **UPI Collect, Digital-Arrest & KYC scam calls** in Hinglish with live Coach interrupts, **3 red flags**, post-call **evaluation criteria**, and **Fraud Shielded (`₹`)**. |
 | **Bharat Bridge + Live Interpreter + Software Soundbox** | `?mode=translate` | **Voice-to-Voice Interpreter** (`MediaRecorder webm/opus` → **`saaras:v4` STT** → **`mayura:v1` Translate** → **Sarvam TTS** w/ per-stage latency), text translate & speak across 10+ Indian languages, and a **₹0-hardware Software Soundbox**. |
 | **Payout Sync (8 Platforms)** | `?mode=payouts` | Reconcile **Swiggy, Zomato, Blinkit, Zepto, Amazon, Flipkart, Razorpay & PhonePe** settlement CSVs or idempotent webhooks (`/api/integrations/webhook/{platform}`), flag commission overcharges, post net payouts straight to SQLite, and hear a spoken Hinglish summary. |
