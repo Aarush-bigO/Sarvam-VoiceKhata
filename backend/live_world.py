@@ -67,7 +67,7 @@ _CRYPTO_MAP = {
 def _extract_city(text: str) -> Optional[str]:
     m = re.search(r"\b(?:in|at|of)\s+([a-zA-Z][a-zA-Z\s]{1,28})", text, re.I)
     if m:
-        cand = re.split(r"\b(?:today|now|weather|mausam|temp|kaisa|hai|tomorrow)\b", m.group(1), flags=re.I)[0].strip()
+        cand = re.split(r"\b(?:today|now|weather|mausam|temp|kaisa|hai|tomorrow|and|aur)\b|,", m.group(1), flags=re.I)[0].strip()
         if cand and cand.lower() not in _CITY_STOPWORDS:
             return cand
     tokens = [t.strip("?,!. ") for t in text.split()]

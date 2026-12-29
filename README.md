@@ -1,10 +1,10 @@
 <div align="center">
 
-# Sarvam-VoiceKhata · बोल हिसाब
+# Sarvam-VoiceKhata
 
-### Bharat's Expressive Voice OS & 5-Avatar 3D WebGL Studio
+### Universal Multilingual Voice OS & 5-Avatar 3D WebGL Studio
 
-*Powered by 5 Sarvam AI APIs across 10 Indian languages, 9 lifelike voices, and 10 live voice workflows.*
+*Speak anything. Any language. Powered by 5 Sarvam AI engines across 10 Indian languages + English, 9 lifelike voices, live world knowledge, and 10 interactive voice workflows.*
 
 <p>
   <img src="https://img.shields.io/badge/Sarvam_AI-Year--End_Hackathon_2026-d6c3a5?style=for-the-badge&labelColor=09090d" alt="Sarvam AI Year-End Hackathon 2026" />
@@ -34,14 +34,14 @@
 
 ## Why Sarvam-VoiceKhata
 
-Business, safety, and family care in India happen out loud. A kirana owner settles udhaar in Hinglish, a clinic receptionist explains prescriptions in Tamil, a cafe founder reconciles Swiggy and Zomato payouts at closing time, and parents need calm Hindi medicine check-ins.
+Voice is the most natural interface on earth, yet most AI tools trap you in silent text boxes or narrow single-purpose apps. Whether you want to **ask anything live** (real-time weather, breaking news, crypto rates, world knowledge), **direct studio-grade voiceovers**, **translate live across languages**, **rehearse high-stakes interviews**, **train against phone scams**, **check in on elders**, or **run multi-platform business ops**, one universal voice OS should handle it all out loud.
 
-**Sarvam-VoiceKhata** unifies **5 Sarvam AI engines** (**Sarvam's latest TTS model**, **`sarvam-105b-conversations`**, **`saaras:v4` STT**, **`mayura:v1` Translate**, and **Sarvam Document Parse**) behind a real-time **5-avatar 3D WebGL voice OS** with atomic SQLite WAL bookkeeping, live world knowledge, and zero-key local fallbacks.
+**Sarvam-VoiceKhata** unifies **5 Sarvam AI engines** (**Sarvam's latest TTS model**, **`sarvam-105b-conversations`**, **`saaras:v4` STT**, **`mayura:v1` Translate**, and **Sarvam Document Parse**) inside a real-time **5-avatar 3D WebGL Voice OS** with live world connectors, 10 deep-linkable voice suites, and zero-key local fallbacks.
 
-- **Voice-first universal OS:** Speak or type in Hindi, Hinglish, English, or 10 Indian languages (`hi-IN`, `bn-IN`, `ta-IN`, `te-IN`, `mr-IN`, `gu-IN`, `kn-IN`, `ml-IN`, `od-IN`, `pa-IN`).
+- **Ask Anything, Any Language:** Speak or type naturally across **English + 10 Indian languages** (`hi-IN`, `bn-IN`, `ta-IN`, `te-IN`, `mr-IN`, `gu-IN`, `kn-IN`, `ml-IN`, `od-IN`, `pa-IN`) with live **Weather**, **Breaking News**, **Crypto INR/USD**, and **World Knowledge** synthesized into spoken replies.
 - **5-Avatar 3D WebGL Studio:** Real-time facial viseme lip-sync, gestures, moods, and full-body poses across 5 distinct characters (`Riya`, `Chetana`, `Kabir`, `Meera`, `Kalpana`).
 - **5-Theme Models Showcase:** Interactive full-page showcase highlighting all 5 Sarvam AI engines with custom interactive shaders, live metrics, and direct module launchers.
-- **Built for Every Indian Sector:** One-tap presets for **Retail**, **Medical**, **Cafe**, **Clinic**, and **B2B** plus real-time **Weather**, **Crypto INR/USD**, **India News**, and **World Knowledge**.
+- **Built for Everyone (Creators, Families, Students & Businesses):** From **Voice Studio**, **Debate Arena**, **Radio Drama**, **Scam Shield**, and **Roz Care** to **Bharat Bridge**, **8-Rail Payout Sync**, **WhatsApp Bot**, and **Atomic Ledger/GST Ops**.
 
 ---
 
