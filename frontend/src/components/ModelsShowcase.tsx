@@ -785,8 +785,7 @@ function ModelFullPage({ model, onSelectModel, onClose, onLaunch }: FullPageShow
       aria-label={`${model.label} full page showcase`}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
       className="fixed inset-0 z-[80] overflow-y-auto overflow-x-hidden bg-[#050507] text-[#f5f2eb] [contain:layout_style]"
     >
       {/* Floating dual-cluster pill header */}
@@ -1793,20 +1792,18 @@ export function ModelsShowcase({ onOpenModelTarget }: ModelsShowcaseProps) {
       </div>
 
       {mounted &&
+        activeModel &&
         createPortal(
-          <AnimatePresence>
-            {activeModel && (
-              <ModelFullPage
-                model={activeModel}
-                onSelectModel={(m) => setActiveModel(m)}
-                onClose={() => {
-                  setActiveModel(null);
-                  setOpen(false);
-                }}
-                onLaunch={handleLaunch}
-              />
-            )}
-          </AnimatePresence>,
+          <ModelFullPage
+            key="models-full-page-overlay"
+            model={activeModel}
+            onSelectModel={(m) => setActiveModel(m)}
+            onClose={() => {
+              setActiveModel(null);
+              setOpen(false);
+            }}
+            onLaunch={handleLaunch}
+          />,
           document.body
         )}
     </>
