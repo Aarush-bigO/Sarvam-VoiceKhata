@@ -119,6 +119,28 @@ export const postBatchEntries = (items: ParsedVoiceEntities[]) =>
     }
   );
 
+export const postVoiceAudio = (audioBlob: Blob, language: string, personaId = "Riya") => {
+  const form = new FormData();
+  const ext = audioBlob.type.includes("mp4") ? "mp4" : audioBlob.type.includes("ogg") ? "ogg" : "webm";
+  form.append("audio", audioBlob, `voice.${ext}`);
+  form.append("language", language);
+  form.append("persona_id", personaId);
+  return apiFetch<{
+    transcript?: string;
+    stt_engine?: string;
+    type?: string;
+    actions?: ParsedVoiceEntities[];
+    parsed: ParsedVoiceEntities;
+    entry?: LedgerEntry;
+    response: string;
+    stats: DashboardStats;
+    warnings?: string[];
+  }>("/api/process-audio", {
+    method: "POST",
+    body: form,
+  });
+};
+
 export const postScanSample = (sampleMode: "khata" | "bill", file?: File) => {
   const form = new FormData();
   if (file) {
@@ -126,13 +148,17 @@ export const postScanSample = (sampleMode: "khata" | "bill", file?: File) => {
   } else {
     form.append("sample_mode", sampleMode);
   }
-  return apiFetch<{ mode: string; actions: ParsedVoiceEntities[]; vendor?: string }>(
-    "/api/process-image",
-    {
-      method: "POST",
-      body: form,
-    }
-  );
+  return apiFetch<{
+    mode: string;
+    actions: ParsedVoiceEntities[];
+    vendor?: string;
+    summary?: string;
+    extracted_text?: string;
+    note?: string;
+  }>("/api/process-image", {
+    method: "POST",
+    body: form,
+  });
 };
 
 export const deleteEntry = (id: number) =>
@@ -503,7 +529,7 @@ export function speakAsCharacter(
   }
 
   const controller = new AbortController();
-  const abortTimer = window.setTimeout(() => controller.abort(), 14000);
+  const abortTimer = window.setTimeout(() => controller.abort(), 24000);
 
   fetch(`${API_BASE}/api/tts`, {
     method: "POST",

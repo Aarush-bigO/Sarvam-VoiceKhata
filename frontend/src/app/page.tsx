@@ -47,6 +47,7 @@ import {
   getOfflineQueue,
   postBatchEntries,
   postScanSample,
+  postVoiceAudio,
   postVoiceText,
   preloadCharacterGreetings,
   rejectAgentAction,
@@ -203,6 +204,10 @@ export default function VoiceKhataPage() {
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const voiceSubmittedRef = useRef(false);
+  const silenceStopCbRef = useRef<(() => void) | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const audioRafRef = useRef<number | null>(null);
   const finalTranscriptRef = useRef("");
@@ -284,6 +289,11 @@ export default function VoiceKhataPage() {
   );
 
   const handleHearReply = useCallback(() => {
+    if (stage === "speaking") {
+      stopAllSpeech();
+      setStage("idle");
+      return;
+    }
     const pid = personaIdRef.current;
     const persona = getPersonaById(pid);
     const spoken = lastVoiceReply.trim() || persona.voice.greeting;
@@ -295,7 +305,7 @@ export default function VoiceKhataPage() {
     });
     setStage("speaking");
     speakAsCharacter(spoken, pid, language, () => setStage("idle"));
-  }, [language, lastVoiceReply, triggerAvatarReaction]);
+  }, [language, lastVoiceReply, stage, triggerAvatarReaction]);
 
   const loadAllData = useCallback(
     async (opts?: { includeHealth?: boolean; forceAnalytics?: boolean }) => {
@@ -404,7 +414,11 @@ export default function VoiceKhataPage() {
       SpeechRecognition?: new () => BrowserSpeechRecognition;
       webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
     };
-    setSpeechSupported(Boolean(win.SpeechRecognition || win.webkitSpeechRecognition));
+    const hasMediaRec =
+      typeof navigator !== "undefined" &&
+      Boolean(navigator.mediaDevices?.getUserMedia) &&
+      typeof MediaRecorder !== "undefined";
+    setSpeechSupported(Boolean(win.SpeechRecognition || win.webkitSpeechRecognition || hasMediaRec));
     void loadAllData({ includeHealth: true });
 
     if ("serviceWorker" in navigator) {
@@ -535,6 +549,29 @@ export default function VoiceKhataPage() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       mediaStreamRef.current = stream;
+
+      // Also record audio cleanly for Sarvam saaras:v4 STT fallback (works on Brave, Safari, Firefox & Chrome)
+      audioChunksRef.current = [];
+      if (typeof MediaRecorder !== "undefined") {
+        try {
+          const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+            ? "audio/webm;codecs=opus"
+            : MediaRecorder.isTypeSupported("audio/webm")
+              ? "audio/webm"
+              : MediaRecorder.isTypeSupported("audio/mp4")
+                ? "audio/mp4"
+                : "";
+          const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+          rec.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) audioChunksRef.current.push(ev.data);
+          };
+          rec.start(250);
+          mediaRecorderRef.current = rec;
+        } catch {
+          mediaRecorderRef.current = null;
+        }
+      }
+
       const ctx = new AudioContext();
       audioCtxRef.current = ctx;
       const src = ctx.createMediaStreamSource(stream);
@@ -542,16 +579,38 @@ export default function VoiceKhataPage() {
       analyser.fftSize = 64;
       src.connect(analyser);
       const buf = new Uint8Array(analyser.frequencyBinCount);
+      const startedAt = performance.now();
+      let heardSpeechAt = 0;
+      let lastVoiceAt = startedAt;
 
       const tick = () => {
         analyser.getByteFrequencyData(buf);
         const avg = buf.reduce((a, b) => a + b, 0) / (buf.length * 255);
-        audioLevelRef.current = Math.min(1, avg * 2.2);
+        const level = Math.min(1, avg * 2.2);
+        audioLevelRef.current = level;
+
+        // Hands-free silence auto-stop when running via Sarvam saaras:v4 MediaRecorder (Brave/Safari/Firefox)
+        const now = performance.now();
+        if (level > 0.085) {
+          if (!heardSpeechAt) heardSpeechAt = now;
+          lastVoiceAt = now;
+        }
+        const usingRecorderOnly = !recognitionRef.current && mediaRecorderRef.current?.state === "recording";
+        if (
+          usingRecorderOnly &&
+          ((heardSpeechAt > 0 && now - lastVoiceAt > 1800) || now - startedAt > 14000)
+        ) {
+          silenceStopCbRef.current?.();
+          return;
+        }
+
         audioRafRef.current = window.requestAnimationFrame(tick);
       };
       tick();
+      return true;
     } catch {
       audioLevelRef.current = 0.45;
+      return false;
     }
   }, []);
 
@@ -647,14 +706,98 @@ export default function VoiceKhataPage() {
     [language, loadAllData, maybeSpeak, showToast, triggerAvatarReaction]
   );
 
+  const submitRecordedAudio = useCallback(
+    async (audioBlob: Blob) => {
+      if (audioBlob.size < 400) {
+        setStage("idle");
+        showToast("Voice too short. Tap mic, speak clearly, then tap stop.", "info");
+        return;
+      }
+      setStage("processing");
+      setTranscript("Transcribing via Sarvam STT...");
+      try {
+        const res = await postVoiceAudio(audioBlob, language, personaIdRef.current);
+        if (res.transcript) setTranscript(res.transcript);
+        if (res.type === "batch_preview" && res.actions) {
+          setStage("idle");
+          setBatchTitle("Confirm Multi-Command Voice Entries");
+          setBatchItems(res.actions);
+          if (res.response) {
+            setLastVoiceReply(res.response);
+            maybeSpeak(res.response);
+          }
+          return;
+        }
+        setParsed(res.parsed);
+        if (res.stats) setStats(res.stats);
+        if (res.entry) {
+          const isSaleOrPay = res.entry.entry_type === "sale" || res.entry.entry_type === "payment";
+          playTransactionChime(isSaleOrPay ? "sale" : "credit", ttsMutedRef.current);
+          triggerAvatarReaction({
+            gesture: isSaleOrPay ? "thumbup" : "ok",
+            mood: "happy",
+            emoji: "😊",
+            speakText: res.response,
+          });
+        } else {
+          triggerAvatarReaction({
+            gesture: "ok",
+            mood: "happy",
+            emoji: "✨",
+            speakText: res.response,
+          });
+        }
+        setLastVoiceReply(res.response);
+        setStage("speaking");
+        maybeSpeak(res.response, () => setStage("idle"));
+        await loadAllData();
+      } catch (err) {
+        setStage("idle");
+        setTranscript("");
+        const msg = err instanceof ApiError ? err.message : "Could not transcribe voice. Try speaking closer to the mic.";
+        showToast(msg, "error");
+      }
+    },
+    [language, loadAllData, maybeSpeak, showToast, triggerAvatarReaction]
+  );
+
+  const finalizeRecorderBlob = useCallback((): Promise<Blob | null> => {
+    return new Promise((resolve) => {
+      const rec = mediaRecorderRef.current;
+      mediaRecorderRef.current = null;
+      if (!rec || rec.state === "inactive") {
+        const existing = audioChunksRef.current;
+        audioChunksRef.current = [];
+        resolve(existing.length > 0 ? new Blob(existing, { type: rec?.mimeType || "audio/webm" }) : null);
+        return;
+      }
+      rec.onstop = () => {
+        const blob = new Blob(audioChunksRef.current, { type: rec.mimeType || "audio/webm" });
+        audioChunksRef.current = [];
+        resolve(blob);
+      };
+      try {
+        rec.stop();
+      } catch {
+        audioChunksRef.current = [];
+        resolve(null);
+      }
+    });
+  }, []);
+
   const startVoiceCapture = useCallback(() => {
     const win = window as unknown as {
       SpeechRecognition?: new () => BrowserSpeechRecognition;
       webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
     };
     const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
-    if (!SpeechRec) {
-      showToast("Voice mic requires Chrome/Edge. Use quick Hinglish chips or text input!", "info");
+    const hasMediaRec =
+      typeof navigator !== "undefined" &&
+      Boolean(navigator.mediaDevices?.getUserMedia) &&
+      typeof MediaRecorder !== "undefined";
+
+    if (!SpeechRec && !hasMediaRec) {
+      showToast("Microphone unavailable in this browser. Type below or use quick prompts!", "info");
       return;
     }
 
@@ -667,16 +810,29 @@ export default function VoiceKhataPage() {
       } catch {
         // Ignore stale stop
       }
+      recognitionRef.current = null;
     }
 
+    stopAllSpeech();
+    voiceSubmittedRef.current = false;
     finalTranscriptRef.current = "";
     liveTranscriptRef.current = "";
     setTranscript("");
     setStage("listening");
-    startMicMeter();
+
+    void startMicMeter().then((micOk) => {
+      if (!micOk && !SpeechRec) {
+        setStage("idle");
+        showToast("Microphone permission denied. Allow mic access or type below.", "error");
+      }
+    });
+
+    if (!SpeechRec) {
+      return;
+    }
 
     const recognition = new SpeechRec();
-    recognition.continuous = true;
+    recognition.continuous = false;
     recognition.interimResults = true;
     recognition.lang = language;
     recognition.onresult = (event) => {
@@ -694,41 +850,90 @@ export default function VoiceKhataPage() {
       setTranscript(combined);
     };
     recognition.onerror = (ev) => {
-      stopMicMeter();
-      setStage("idle");
       if (ev.error === "not-allowed") {
+        void finalizeRecorderBlob();
+        stopMicMeter();
+        setStage("idle");
         showToast("Microphone permission denied. Allow mic access or type below.", "error");
       } else if (ev.error === "audio-capture") {
+        void finalizeRecorderBlob();
+        stopMicMeter();
+        setStage("idle");
         showToast("No microphone hardware detected.", "error");
+      } else if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
+        // Brave / network block on Web Speech: stay listening seamlessly via Sarvam saaras:v4 MediaRecorder!
+        recognitionRef.current = null;
       }
     };
     recognition.onend = () => {
-      stopMicMeter();
+      // If MediaRecorder is still actively recording (e.g. Brave network fallback), wait for user stop tap
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording" && !finalTranscriptRef.current.trim() && !liveTranscriptRef.current.trim()) {
+        return;
+      }
+      if (voiceSubmittedRef.current) return;
       const finalText = (finalTranscriptRef.current.trim() || liveTranscriptRef.current.trim());
       finalTranscriptRef.current = "";
       liveTranscriptRef.current = "";
       if (finalText) {
+        voiceSubmittedRef.current = true;
+        void finalizeRecorderBlob().then(() => stopMicMeter());
         submitVoiceText(finalText);
+      } else if (mediaRecorderRef.current) {
+        voiceSubmittedRef.current = true;
+        void finalizeRecorderBlob().then((blob) => {
+          stopMicMeter();
+          if (blob && blob.size >= 400) {
+            void submitRecordedAudio(blob);
+          } else {
+            setStage((s) => (s === "listening" ? "idle" : s));
+          }
+        });
       } else {
+        stopMicMeter();
         setStage((s) => (s === "listening" ? "idle" : s));
       }
     };
     recognitionRef.current = recognition;
-    recognition.start();
-  }, [language, showToast, startMicMeter, stopMicMeter, submitVoiceText]);
+    try {
+      recognition.start();
+    } catch {
+      recognitionRef.current = null;
+    }
+  }, [finalizeRecorderBlob, language, showToast, startMicMeter, stopMicMeter, submitRecordedAudio, submitVoiceText]);
 
   const stopVoiceCapture = useCallback(() => {
     const pending = (finalTranscriptRef.current.trim() || liveTranscriptRef.current.trim());
     finalTranscriptRef.current = "";
     liveTranscriptRef.current = "";
-    recognitionRef.current?.stop();
-    stopMicMeter();
-    if (pending) {
-      submitVoiceText(pending);
-    } else {
-      setStage("idle");
+    if (recognitionRef.current) {
+      recognitionRef.current.onend = null;
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // Ignore stop errors
+      }
+      recognitionRef.current = null;
     }
-  }, [stopMicMeter, submitVoiceText]);
+    if (pending) {
+      voiceSubmittedRef.current = true;
+      void finalizeRecorderBlob().then(() => stopMicMeter());
+      submitVoiceText(pending);
+      return;
+    }
+    voiceSubmittedRef.current = true;
+    void finalizeRecorderBlob().then((blob) => {
+      stopMicMeter();
+      if (blob && blob.size >= 400) {
+        void submitRecordedAudio(blob);
+      } else {
+        setStage("idle");
+      }
+    });
+  }, [finalizeRecorderBlob, stopMicMeter, submitRecordedAudio, submitVoiceText]);
+
+  useEffect(() => {
+    silenceStopCbRef.current = stopVoiceCapture;
+  }, [stopVoiceCapture]);
 
   const handleToggleMic = useCallback(() => {
     if (stage === "listening") {
@@ -766,13 +971,38 @@ export default function VoiceKhataPage() {
   const handleScanSample = async (mode: "khata" | "bill", file?: File) => {
     try {
       setStage("processing");
+      if (file) setTranscript(`Scanning ${file.name} via Sarvam Vision...`);
       const res = await postScanSample(mode, file);
-      setStage("idle");
-      setBatchTitle(file ? "Scanned Bill / Khata Items" : "Paper Khata Demo Scan");
-      setBatchItems(res.actions);
+      if (res.summary) {
+        setTranscript(file ? `Photo: ${file.name}` : "Paper Khata Scan");
+        setLastVoiceReply(res.summary);
+        triggerAvatarReaction({
+          gesture: "ok",
+          mood: "happy",
+          emoji: "✨",
+          speakText: res.summary,
+        });
+        setStage("speaking");
+        maybeSpeak(res.summary, () => setStage("idle"));
+      } else {
+        setStage("idle");
+      }
+      if (Array.isArray(res.actions) && res.actions.length > 0) {
+        setBatchTitle(
+          res.mode === "sarvam-vision"
+            ? "Sarvam Vision · Extracted Items"
+            : file
+              ? "Scanned Bill / Khata Items"
+              : "Paper Khata Demo Scan"
+        );
+        setBatchItems(res.actions);
+      } else if (!res.summary) {
+        showToast("Image scanned, but no readable text was found.", "info");
+      }
     } catch {
       setStage("idle");
-      showToast("Failed to scan bill/khata image.", "error");
+      setTranscript("");
+      showToast("Failed to scan image. Please try another photo.", "error");
     }
   };
 
