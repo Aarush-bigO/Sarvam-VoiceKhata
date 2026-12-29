@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: voicekhata-api
+    name: sarvam-voicekhata-api
     runtime: python
     plan: free
     rootDir: backend
