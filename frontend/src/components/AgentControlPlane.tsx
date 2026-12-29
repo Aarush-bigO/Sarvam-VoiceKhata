@@ -49,11 +49,14 @@ export function AgentControlPlane({
 
   return (
     <section aria-label="AI Agents Control Plane" className="space-y-4">
-      {/* Minimal Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
-        <span className="text-[11px] font-light uppercase tracking-[0.25em] text-zinc-400">
-          Paperclip Control Plane
-        </span>
+      {/* Minimal Atelier Header */}
+      <div className="flex flex-wrap items-end justify-between gap-2 border-b border-white/[0.08] pb-3.5">
+        <div>
+          <h2 className="font-serif text-3xl font-light tracking-wide text-white">AI Agent Control</h2>
+          <p className="mt-0.5 text-xs font-light text-zinc-400">
+            5 autonomous specialists with budgets, heartbeats &amp; human-in-the-loop approvals.
+          </p>
+        </div>
         <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.2em]">
           <button
             type="button"
@@ -105,10 +108,8 @@ export function AgentControlPlane({
           return (
             <div
               key={agent.slug || agent.name}
-              className={`rounded-2xl border p-3.5 transition ${
-                isSelected
-                  ? "border-[#d6c3a5] bg-white/[0.04]"
-                  : "border-white/10 bg-white/[0.02]"
+              className={`atelier-stat rounded-2xl p-3.5 ${
+                isSelected ? "!border-[#d6c3a5]/70 !bg-[#d6c3a5]/10" : ""
               }`}
             >
               <div className="flex items-center justify-between gap-2">

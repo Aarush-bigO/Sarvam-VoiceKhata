@@ -92,24 +92,31 @@ export function EnterprisePanel({ syncVersion = 0 }: EnterprisePanelProps) {
 
   return (
     <section aria-label="Enterprise Knowledge & ML Engine" className="space-y-5">
-      {/* Compact Hairline Engine Telemetry */}
-      <div className="grid grid-cols-3 divide-x divide-white/10 rounded-2xl border border-white/10 bg-white/[0.02]">
-        <div className="px-4 py-3">
-          <div className="text-[10px] uppercase tracking-[0.22em] text-zinc-500">Indic KB</div>
+      <div className="border-b border-white/[0.08] pb-3.5">
+        <h2 className="font-serif text-3xl font-light tracking-wide text-white">Intelligence Engine</h2>
+        <p className="mt-0.5 text-xs font-light text-zinc-400">
+          30K+ Indic knowledge index, Z-score anomaly watchdog, Thompson bandit &amp; live IFSC API.
+        </p>
+      </div>
+
+      {/* Atelier Glass Engine Telemetry */}
+      <div className="grid grid-cols-3 gap-2.5">
+        <div className="atelier-stat rounded-xl px-4 py-3">
+          <div className="text-[9px] uppercase tracking-[0.2em] text-zinc-500">Indic KB</div>
           <div className="mt-1 font-mono text-lg font-light text-[#f5f2eb] tabular-nums">
             {totalRecords.toLocaleString("en-IN")}
           </div>
           <div className="text-[10px] text-zinc-500">&lt;1.5ms index</div>
         </div>
-        <div className="px-4 py-3">
-          <div className="text-[10px] uppercase tracking-[0.22em] text-zinc-500">Live FX</div>
-          <div className="mt-1 font-mono text-lg font-light text-[#d6c3a5] tabular-nums">
+        <div className="atelier-stat rounded-xl px-4 py-3">
+          <div className="text-[9px] uppercase tracking-[0.2em] text-[#d6c3a5]">Live FX</div>
+          <div className="mt-1 font-mono text-lg font-light text-[#f4ead8] tabular-nums">
             ₹{usdInr}
           </div>
           <div className="text-[10px] text-zinc-500">USD · SGD ₹{sgdInr}</div>
         </div>
-        <div className="px-4 py-3">
-          <div className="text-[10px] uppercase tracking-[0.22em] text-zinc-500">MCP / Audit</div>
+        <div className="atelier-stat rounded-xl px-4 py-3">
+          <div className="text-[9px] uppercase tracking-[0.2em] text-zinc-500">MCP / Audit</div>
           <div className="mt-1 font-mono text-lg font-light text-white tabular-nums">
             {anomalies.length} alerts
           </div>
@@ -168,7 +175,7 @@ export function EnterprisePanel({ syncVersion = 0 }: EnterprisePanelProps) {
       </div>
 
       {/* Z-Score Statistical Anomaly Guard */}
-      <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02]">
+      <div className="atelier-glass overflow-hidden rounded-2xl">
         <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
           <span className="inline-flex items-center gap-2 text-[10px] uppercase tracking-[0.22em] text-zinc-400">
             <AlertTriangle className="h-3.5 w-3.5 text-[#d6c3a5]" aria-hidden="true" />
@@ -200,7 +207,7 @@ export function EnterprisePanel({ syncVersion = 0 }: EnterprisePanelProps) {
       </div>
 
       {/* Thompson Sampling Bandit Matrix */}
-      <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02]">
+      <div className="atelier-glass overflow-hidden rounded-2xl">
         <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
           <span className="inline-flex items-center gap-2 text-[10px] uppercase tracking-[0.22em] text-zinc-400">
             <Sparkles className="h-3.5 w-3.5 text-[#d6c3a5]" aria-hidden="true" />
@@ -234,7 +241,7 @@ export function EnterprisePanel({ syncVersion = 0 }: EnterprisePanelProps) {
       </div>
 
       {/* Live Razorpay Open IFSC Verifier */}
-      <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+      <div className="atelier-glass rounded-2xl p-4">
         <div className="mb-2.5 flex items-center justify-between">
           <span className="inline-flex items-center gap-2 text-[10px] uppercase tracking-[0.22em] text-zinc-400">
             <ShieldCheck className="h-3.5 w-3.5 text-[#d6c3a5]" aria-hidden="true" />
@@ -282,7 +289,7 @@ export function EnterprisePanel({ syncVersion = 0 }: EnterprisePanelProps) {
       {/* Market Benchmark Rates & Inventory FEFO Stock Pulse */}
       {stats && (stats.mandi_rates?.length > 0 || stats.sku_alerts?.length > 0) && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+          <div className="atelier-stat rounded-2xl p-4">
             <div className="mb-2 text-[10px] uppercase tracking-[0.22em] text-[#d6c3a5]">
               Market Price Benchmarks
             </div>
@@ -298,7 +305,7 @@ export function EnterprisePanel({ syncVersion = 0 }: EnterprisePanelProps) {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+          <div className="atelier-stat rounded-2xl p-4">
             <div className="mb-2 text-[10px] uppercase tracking-[0.22em] text-[#d6c3a5]">
               Inventory &amp; FEFO Alerts
             </div>
