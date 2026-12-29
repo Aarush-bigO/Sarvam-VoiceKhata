@@ -14,7 +14,13 @@ services:
         value: sqlite:///./voicekhata.db
       - key: CORS_ORIGINS
         value: "*"
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: SARVAM_TTS_MODEL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
       - key: MERCHANT_SHOP_NAME
-        value: Sunita Kirana & Textiles
+        value: VoiceKhata Studio
       - key: MERCHANT_UPI_VPA
         value: voicekhata@upi

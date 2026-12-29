@@ -211,6 +211,18 @@ export default function VoiceKhataPage() {
   const toastTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("voicekhata_tts_muted_v1");
+      if (saved === "1") {
+        setTtsMuted(true);
+        ttsMutedRef.current = true;
+      }
+    } catch {
+      // ignore storage errors in private mode
+    }
+  }, []);
+
+  useEffect(() => {
     ttsMutedRef.current = ttsMuted;
   }, [ttsMuted]);
 
@@ -1138,6 +1150,11 @@ export default function VoiceKhataPage() {
           onToggleMute={() => {
             const nextMuted = !ttsMuted;
             setTtsMuted(nextMuted);
+            try {
+              window.localStorage.setItem("voicekhata_tts_muted_v1", nextMuted ? "1" : "0");
+            } catch {
+              // ignore storage errors in private mode
+            }
             if (nextMuted) {
               stopAllSpeech();
               setStage((s) => (s === "speaking" ? "idle" : s));

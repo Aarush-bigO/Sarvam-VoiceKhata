@@ -12,12 +12,13 @@ import type {
 } from "./types";
 import { AVATAR_PERSONAS, getPersonaById } from "./avatar/avatarConfig";
 
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+export const API_BASE = (
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
+).replace(/\/+$/, "");
 
-export const WS_BASE =
-  process.env.NEXT_PUBLIC_WS_URL ||
-  API_BASE.replace(/^http/, "ws");
+export const WS_BASE = (
+  process.env.NEXT_PUBLIC_WS_URL || API_BASE.replace(/^http/, "ws")
+).replace(/\/+$/, "");
 
 const OFFLINE_QUEUE_KEY = "voicekhata_offline_queue_v1";
 

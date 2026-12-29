@@ -23,11 +23,9 @@ import {
   Swords,
   Volume2,
 } from "lucide-react";
+import { API_BASE } from "@/lib/api";
 import { playTransactionChime } from "@/lib/sound";
 import { WaveformPlayer } from "@/components/WaveformPlayer";
-
-const API_BASE =
-  (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/+$/, "");
 
 type SuiteMode = "eval" | "studio" | "scam" | "translate" | "payouts" | "drama" | "debate" | "whatsapp" | "roz" | "sync";
 

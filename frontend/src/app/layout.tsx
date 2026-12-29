@@ -2,9 +2,22 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "VOICEKHATA | Expressive Voice OS for Bharat",
+  title: "Sarvam-VoiceKhata | Universal Multilingual Voice OS",
   description:
-    "Speak anything in any Indian language. Powered by Sarvam AI: Voice Studio, Live Interpreter, Payout Sync, Scam Shield, live world answers & 3D avatar studio.",
+    "Speak anything in any Indian language. Powered by 5 Sarvam AI engines: Voice Studio, Live Interpreter, Payout Sync, Scam Shield, live world answers & 3D avatar studio.",
+  openGraph: {
+    title: "Sarvam-VoiceKhata | Universal Multilingual Voice OS",
+    description:
+      "Speak anything in any Indian language. 5 Sarvam AI engines, 9 lifelike voices, 10 interactive workflows & a 5-avatar 3D WebGL studio.",
+    type: "website",
+    siteName: "Sarvam-VoiceKhata",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Sarvam-VoiceKhata | Universal Multilingual Voice OS",
+    description:
+      "5 Sarvam AI engines, 10 Indian languages, 9 lifelike voices & 5-avatar 3D WebGL studio.",
+  },
   icons: {
     icon: "/icons/icon.svg",
   },
